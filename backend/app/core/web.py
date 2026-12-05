@@ -14,5 +14,13 @@ def mount_web(app):
     def frontend():
         return FileResponse(index)
 
-    for path in ("/", "/claims", "/write", "/review", "/documents/{id}", "/reports/{id}"):
+    for path in (
+        "/",
+        "/claims",
+        "/write",
+        "/review",
+        "/documents/{id}",
+        "/reports/{id}",
+        "/lineage/{id}",
+    ):
         app.add_api_route(path, frontend, methods=["GET"], include_in_schema=False)

@@ -1,7 +1,10 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
 import { Claims } from './pages/Claims'
 import { MaterialDetail, Materials } from './pages/Materials'
 import { ReportDetail, ReportForm } from './pages/Reports'
+
+const Lineage = lazy(() => import('./pages/Lineage'))
 
 export default function App() {
   return <BrowserRouter>
@@ -20,6 +23,7 @@ export default function App() {
         <Route path="/write" element={<ReportForm key="generation" kind="generation" />} />
         <Route path="/review" element={<ReportForm key="audit" kind="audit" />} />
         <Route path="/reports/:id" element={<ReportDetail />} />
+        <Route path="/lineage/:id" element={<Suspense fallback={<p role="status">正在加载来源谱系…</p>}><Lineage /></Suspense>} />
         <Route path="/documents/:id" element={<MaterialDetail />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

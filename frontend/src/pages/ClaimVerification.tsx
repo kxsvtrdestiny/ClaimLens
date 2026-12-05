@@ -7,12 +7,14 @@ import type { VerificationResult, VerificationStatus } from '../api/verification
 const ruleLabels = { number: '数值', unit: '单位', condition: '时间或次数' } as const
 const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
 
-export function ClaimVerification({ claimId, status, filenames }: {
+export function ClaimVerification({ claimId, status, filenames, onVerified }: {
   claimId: string
   status: VerificationStatus
   filenames: Map<string, string>
+  onVerified?: () => void
 }) {
   const [history, setHistory] = useState<VerificationResult[]>([])
+  const [fresh, setFresh] = useState(false)
   const [selected, setSelected] = useState(0)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -41,6 +43,8 @@ export function ClaimVerification({ claimId, status, filenames }: {
       const result = await verify(claimId, controller.signal)
       setHistory(items => [result, ...items])
       setSelected(0)
+      setFresh(true)
+      onVerified?.()
     } catch (reason) {
       if (!controller.signal.aborted) setError(errorMessage(reason))
     } finally {
@@ -48,7 +52,8 @@ export function ClaimVerification({ claimId, status, filenames }: {
     }
   }
 
-  const latest = history[0]?.verification_status ?? status
+  const stale = status === 'needs_reaudit' && !fresh
+  const latest = stale ? status : history[0]?.verification_status ?? status
   const result = history[selected]
   return <section className="verification-panel" aria-label="证据核验">
     <div className="section-bar">
@@ -59,6 +64,7 @@ export function ClaimVerification({ claimId, status, filenames }: {
     </div>
     {busy && <p role="status">正在比对材料与主张。</p>}
     {error && <p className="error" role="alert">{error}</p>}
+    {stale && <p>材料或上游主张有变更，下方记录来自之前的核验。</p>}
     {result && <>
       {history.length > 1 && <label className="history-picker">
         核验历史

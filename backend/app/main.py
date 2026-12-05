@@ -5,6 +5,7 @@ from pydantic import BaseModel
 
 from app.api.routes.claims import router as claims_router
 from app.api.routes.documents import router
+from app.api.routes.lineage import router as lineage_router
 from app.api.routes.reports import AUDIT_IMPORT_LIMIT
 from app.api.routes.reports import router as reports_router
 from app.api.routes.verification import router as verification_router
@@ -45,11 +46,12 @@ def create_app(data_dir=None, max_upload_bytes=None, claim_provider=None):
         finally:
             app.state.engine.dispose()
 
-    app = FastAPI(title="ClaimLens", version="0.4.0", lifespan=lifespan)
+    app = FastAPI(title="ClaimLens", version="0.5.0", lifespan=lifespan)
     app.include_router(router)
     app.include_router(claims_router)
     app.include_router(reports_router)
     app.include_router(verification_router)
+    app.include_router(lineage_router)
     mount_web(app)
     app.add_middleware(
         UploadBodyLimit, max_file_bytes=upload_limit, path="/api/v1/documents/upload"
@@ -58,6 +60,12 @@ def create_app(data_dir=None, max_upload_bytes=None, claim_provider=None):
         UploadBodyLimit,
         max_file_bytes=min(upload_limit, AUDIT_IMPORT_LIMIT),
         path="/api/v1/audits/import",
+    )
+
+    app.add_middleware(
+        UploadBodyLimit,
+        max_file_bytes=upload_limit,
+        path=r"/api/v1/documents/[^/]+/(?:versions|check-changes)",
     )
 
     @app.get("/api/v1/health", response_model=HealthResponse)

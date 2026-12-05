@@ -7,7 +7,8 @@ from app.db.models.claims import Claim
 from app.providers.deepseek import ProviderError, ProviderTimeout, ProviderUnavailable
 from app.schemas.documents import ErrorResponse
 from app.schemas.verification import VerificationResult
-from app.services.verification import audit_response, verify_claim
+from app.services.documents import MaterialRevisionConflict
+from app.services.verification import VerificationConflict, audit_response, verify_claim
 
 router = APIRouter(prefix="/api/v1/claims/{claim_id}/verification", tags=["verification"])
 NOT_FOUND = {404: {"model": ErrorResponse}}
@@ -17,11 +18,13 @@ NOT_FOUND = {404: {"model": ErrorResponse}}
     "",
     status_code=201,
     response_model=VerificationResult,
-    responses={code: {"model": ErrorResponse} for code in (404, 502, 503, 504)},
+    responses={code: {"model": ErrorResponse} for code in (404, 409, 502, 503, 504)},
 )
 def verify(claim_id: str, request: Request):
     try:
         result = verify_claim(request.app.state.engine, request.app.state.claim_provider, claim_id)
+    except (MaterialRevisionConflict, VerificationConflict) as error:
+        raise HTTPException(409, str(error)) from error
     except ProviderUnavailable as error:
         raise HTTPException(503, str(error)) from error
     except ProviderTimeout as error:

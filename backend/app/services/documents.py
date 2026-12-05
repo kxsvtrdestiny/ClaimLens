@@ -9,6 +9,26 @@ from app.parsers import parse_file
 from app.schemas.documents import EvidenceResponse
 
 
+class MaterialRevisionConflict(ValueError):
+    pass
+
+
+def current_revisions(session, document_ids):
+    return dict(
+        session.execute(
+            select(Document.id, Document.current_version).where(Document.id.in_(document_ids))
+        ).all()
+    )
+
+
+def lock_material_versions(session, expected):
+    session.execute(text("BEGIN IMMEDIATE"))
+    if current_revisions(session, list(expected)) != expected:
+        raise MaterialRevisionConflict(
+            "Selected materials changed during processing. Run it again."
+        )
+
+
 def import_document(engine, directory, filename, file_type, data):
     digest = sha256(data).hexdigest()
     query = select(Document).where(Document.file_type == file_type, Document.content_hash == digest)
@@ -52,21 +72,7 @@ def import_document(engine, directory, filename, file_type, data):
                 )
             )
             session.flush()
-            session.add_all(
-                [
-                    Evidence(
-                        id=uuid4().hex,
-                        document_id=document_id,
-                        version_id=version_id,
-                        evidence_type=fragment.evidence_type,
-                        content=fragment.content,
-                        locator_json=fragment.locator,
-                        position=position,
-                        content_hash=sha256(fragment.content.encode("utf-8")).hexdigest(),
-                    )
-                    for position, fragment in enumerate(fragments)
-                ]
-            )
+            session.add_all(build_evidence(document_id, version_id, fragments))
             session.commit()
         except Exception:
             session.rollback()
@@ -74,6 +80,22 @@ def import_document(engine, directory, filename, file_type, data):
                 original.unlink(missing_ok=True)
             raise
         return document, False
+
+
+def build_evidence(document_id, version_id, fragments):
+    return [
+        Evidence(
+            id=uuid4().hex,
+            document_id=document_id,
+            version_id=version_id,
+            evidence_type=fragment.evidence_type,
+            content=fragment.content,
+            locator_json=fragment.locator,
+            position=position,
+            content_hash=sha256(fragment.content.encode("utf-8")).hexdigest(),
+        )
+        for position, fragment in enumerate(fragments)
+    ]
 
 
 def get_evidence(session, document_id):

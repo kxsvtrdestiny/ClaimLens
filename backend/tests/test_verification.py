@@ -71,6 +71,7 @@ def test_verification_history_survives_restart_and_updates_report(tmp_path):
         import_txt(client, "unselected.txt", "本月处理了 88 份申请。")
         claim = create_external_claim(client, [source])
         url = f"/api/v1/claims/{claim}/verification"
+        (automatic,) = client.get(url).raise_for_status().json()
         first = client.post(url).raise_for_status().json()
         assert first["verification_status"] == "supported"
         assert first["citations"][0]["evidence"]["document_id"] == source
@@ -83,7 +84,7 @@ def test_verification_history_survives_restart_and_updates_report(tmp_path):
         report = client.get(f"/api/v1/reports/{claim_detail['report_id']}").json()
         assert report["claims"][0]["verification_status"] == "supported"
     with TestClient(create_app(tmp_path, claim_provider=provider)) as client:
-        assert client.get(url).json() == [second, first]
+        assert client.get(url).json() == [second, first, automatic]
 
 
 def test_missing_evidence_is_unsupported_without_a_model_call(tmp_path):

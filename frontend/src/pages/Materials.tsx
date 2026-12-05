@@ -3,6 +3,8 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import { errorMessage, listDocuments, loadDocument, uploadDocument } from '../api/documents'
 import type { Material } from '../types/documents'
 
+import { Versions } from './Versions'
+
 export function Materials() {
   const input = useRef<HTMLInputElement>(null)
   const [documents, setDocuments] = useState<Material[] | null>(null)
@@ -71,6 +73,7 @@ export function MaterialDetail() {
 
 function Detail({ id }: { id: string }) {
   const [result, setResult] = useState<Awaited<ReturnType<typeof loadDocument>> | null>(null)
+  const [revision, setRevision] = useState(0)
   const [message, setMessage] = useState('')
 
   useEffect(() => {
@@ -79,7 +82,7 @@ function Detail({ id }: { id: string }) {
       if (!controller.signal.aborted) setMessage(errorMessage(error))
     })
     return () => controller.abort()
-  }, [id])
+  }, [id, revision])
 
   return <>
     <Link to="/" className="back">← 返回材料库</Link>
@@ -88,11 +91,12 @@ function Detail({ id }: { id: string }) {
     {result && <>
       <div className="heading"><div>
         <h1>{result.document.filename}</h1>
-        <p>版本 {result.document.current_version} · {result.evidence.length} 条证据</p>
+        <p>版本 {result.document.current_version} · {result.evidence.filter(item => item.document_version === result.document.current_version).length} 条证据</p>
         <p className="hash">SHA-256 <code>{result.document.content_hash}</code></p>
       </div></div>
+      <Versions document={result.document} onUpdated={() => setRevision(value => value + 1)} />
       <section className="panel" aria-label="证据片段">
-        {result.evidence.map(item => <article className="fragment" key={item.evidence_id}>
+        {result.evidence.filter(item => item.document_version === result.document.current_version).map(item => <article className="fragment" key={item.evidence_id}>
           <pre>{item.content}</pre>
           <details><summary>来源位置</summary><pre>{JSON.stringify(item.locator, null, 2)}</pre></details>
         </article>)}

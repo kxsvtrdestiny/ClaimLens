@@ -1,3 +1,5 @@
+import re
+
 from fastapi import HTTPException
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
@@ -8,7 +10,7 @@ class UploadBodyLimit:
 
     def __init__(self, app, max_file_bytes, path):
         self.app = app
-        self.path = path
+        self.path = re.compile(path)
         self.body_limit = max_file_bytes + 64 * 1024
         self.message = f"Upload exceeds {max_file_bytes} file bytes plus multipart overhead"
 
@@ -16,7 +18,7 @@ class UploadBodyLimit:
         if (
             scope["type"] != "http"
             or scope["method"] != "POST"
-            or scope["path"].rstrip("/") != self.path
+            or self.path.fullmatch(scope["path"].rstrip("/")) is None
         ):
             await self.app(scope, receive, send)
             return

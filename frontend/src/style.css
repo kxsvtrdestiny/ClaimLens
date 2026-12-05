@@ -122,3 +122,33 @@ button.secondary:hover { box-shadow: inset 0 0 0 1px #abbfeb; }
   .review-form { grid-template-columns: minmax(0, 1fr); }
   .review-input textarea { min-height: 190px; }
 }
+
+.version-panel, .lineage-details { padding: 1.2rem; margin-bottom: 1rem; }
+.version-panel h2, .lineage-details h2 { font-size: 1.12rem; font-weight: 750; }
+.version-panel label, .lineage-details label { display: grid; gap: .35rem; font-size: .9rem; }
+.version-panel input, .version-panel select, .lineage-details select {
+  border: 1px solid #dbe2ee; border-radius: 8px; padding: .55rem .7rem; width: 100%;
+}
+.version-upload, .version-preview {
+  display: grid; gap: .7rem; margin-block: .8rem; padding: .9rem;
+  border: 1px solid #dbe2ee; border-radius: 10px; background: #f5f7fd;
+}
+.version-actions { display: flex; flex-wrap: wrap; gap: .55rem; }
+.version-select { max-width: 23rem; margin-block: .8rem; }
+.version-diff { margin-top: .65rem; }
+.diff-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .8rem; }
+.diff-grid > div { background: #f5f7fd; border-radius: 8px; padding: .7rem; }
+.diff-grid pre, .lineage-details pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.lineage-layout { display: grid; grid-template-columns: minmax(0,1.9fr) minmax(250px,1fr); gap: 1rem; }
+.lineage-canvas { height: 530px; overflow: hidden; margin-bottom: 1rem; }
+.lineage-details { min-width: 0; overflow-wrap: anywhere; }
+.lineage-details h2, .lineage-details pre { margin-top: .7rem; }
+.lineage-details a, .version-diff a, .claim-result > a { color: #284890; text-decoration: underline; }
+.react-flow__node.lineage-node { width: 200px; border-color: #b4c6ee; color: #17253d; }
+.react-flow__node.lineage-evidence { background: #eaf0ff; }
+.react-flow__node.lineage-selected { border-color: #3458bf; box-shadow: 0 0 0 2px #a8bcf1; }
+.dependency-form { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,2fr) auto; gap: .8rem; align-items: end; margin-top: .7rem; }
+@media (max-width: 760px) {
+  .lineage-layout, .diff-grid, .dependency-form { grid-template-columns: minmax(0,1fr); }
+  .lineage-canvas { height: 380px; }
+}

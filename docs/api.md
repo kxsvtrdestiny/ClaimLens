@@ -50,3 +50,22 @@
 报告使用保存的材料版本。单独提取的主张会在当时选定的材料范围内使用当前版本。
 结果包含引用原文和位置、确定性比对、语义结论和综合理由。缺少候选时直接记为证据不足。
 语义调用失败时保留已有核验记录，错误码沿用模型接口规范。
+
+## 第五阶段 API
+
+| 请求 | 行为 |
+| --- | --- |
+| `GET /api/v1/documents/{id}/versions` | 返回版本、哈希、时间和变更说明。 |
+| `GET /api/v1/documents/{id}/versions/{number}` | 返回本版本相对上一版的证据变化和影响记录。 |
+| `POST /api/v1/documents/{id}/check-changes` | multipart `file`，预览变化和可能受影响主张。预览中的新版本与片段 ID 仅用于本次返回。 |
+| `POST /api/v1/documents/{id}/versions` | multipart `file`、可选 `change_summary`。保存时以当前版本重新比较，生成版本返回 201，原字节未变返回 200。 |
+| `GET /api/v1/documents/{id}/affected-claims` | 版本影响记录，包括证据、上游原因和主张当前状态。 |
+| `GET /api/v1/claims/{id}/lineage` | 返回主张所在图的节点和有向边。 |
+| `POST /api/v1/claims/{id}/dependencies` | JSON `upstream_id` 和 `rationale`，登记现有主张间的推导。 |
+
+新版本必须沿用既有格式。更新重复为另一材料的当前内容、依赖形成循环，或处理期间材料变化，返回 409。
+重新核验沿用原材料选择范围，使用受影响主张所选材料的当前版本。
+
+第五阶段开始，新建报告可能自带自动核验记录。精确一致的完整片段经过保守筛选后
+写入「支持」，附原文与位置。检索到其他相关表述时保留「待核验」。自动核验记录的
+`model` 和 `model_result` 均为空，使用同一核验历史接口查询。

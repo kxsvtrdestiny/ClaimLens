@@ -77,6 +77,7 @@ export function Claims() {
       {result.claims.length === 0 && <p className="empty">未提取到事实主张。</p>}
       {result.claims.map(claim => <article className="fragment claim-result" key={claim.id}>
         <h2>{claim.text}</h2>
+        <Link to={`/lineage/${claim.id}`}>查看来源谱系</Link>
         <p>{claim.claim_type} · {sourceLabels[claim.source_type]} · 待核验
           {claim.needs_human_review ? ' · 来源待人工确认' : ''}</p>
         <p>原文摘录：{claim.source_quote}</p>

@@ -170,6 +170,7 @@ function LoadedReport({ id }: { id: string }) {
           <p>{sourceLabels[claim.source_type]}{claim.needs_human_review && ' · 来源待人工确认'}</p>
           <p>原文摘录：{claim.source_quote}</p>
           <p>分类依据：{claim.source_rationale}</p>
+          <Link to={`/lineage/${claim.id}`}>查看来源谱系</Link>
           <ClaimVerification key={claim.id} claimId={claim.id}
             status={claim.verification_status} filenames={filenames} />
           {claim.relations.length === 0 && <p>暂无已关联的证据。</p>}

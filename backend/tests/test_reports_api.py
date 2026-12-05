@@ -44,7 +44,11 @@ def test_generation_records_input_evidence_and_reopens_pinned_report(tmp_path):
         assert other not in json.dumps(provider.calls)
         (claim,) = report["claims"]
         assert claim["source_type"] == "direct"
-        assert claim["verification_status"] == "pending"
+        assert claim["verification_status"] == "supported"
+        (automatic,) = client.get(f"/api/v1/claims/{claim['id']}/verification").json()
+        assert automatic["model"] is None
+        assert automatic["citations"][0]["quote"] == TEXT
+        assert automatic["citations"][0]["evidence"]["locator"]["line"] == 1
         (relation,) = claim["relations"]
         assert relation["evidence"]["evidence_id"] == sent["evidence_id"]
         assert relation["evidence"]["locator"]["line"] == 1
@@ -162,3 +166,64 @@ def test_report_request_validation_and_missing_records(tmp_path):
         assert not provider.calls
         for url in ("generations", "audits", "reports"):
             assert client.get(f"/api/v1/{url}/missing").status_code == 404
+
+
+def test_only_exactly_supported_claim_gets_an_automatic_record(tmp_path):
+    from app.schemas.claims import DraftClaims
+
+    class TwoClaimProvider(ReportProvider):
+        def generate_structured(self, prompt, payload, schema):
+            result = super().generate_structured(prompt, payload, schema)
+            if schema is DraftClaims:
+                result.claims.append(
+                    result.claims[0].model_copy(
+                        update={
+                            "text": "12份申请需要补充材料。",
+                            "source_quote": "其中 12 份需要补充材料。",
+                        }
+                    )
+                )
+            return result
+
+    provider = TwoClaimProvider("compact_no_source")
+    with TestClient(create_app(tmp_path, claim_provider=provider)) as client:
+        doc = import_txt(client, "source.txt", TEXT)
+        report = (
+            client.post(
+                "/api/v1/audits",
+                json={
+                    "text": TEXT + "其中 12 份需要补充材料。",
+                    "document_ids": [doc],
+                },
+            )
+            .raise_for_status()
+            .json()["report"]
+        )
+        supported, pending = report["claims"]
+        assert supported["verification_status"] == "supported"
+        assert pending["verification_status"] == "pending"
+        assert len(provider.calls) == 2
+        assert client.get(f"/api/v1/claims/{pending['id']}/verification").json() == []
+        (record,) = client.get(f"/api/v1/claims/{supported['id']}/verification").json()
+        assert record["citations"][0]["quote"] == TEXT
+
+
+def test_possible_conflict_leaves_an_exact_claim_pending(tmp_path):
+    provider = ReportProvider("compact_no_source")
+    with TestClient(create_app(tmp_path, claim_provider=provider)) as client:
+        doc = import_txt(client, "source.txt", TEXT + "\n本月处理了 24 份申请。")
+        report = (
+            client.post(
+                "/api/v1/audits",
+                json={
+                    "text": TEXT,
+                    "document_ids": [doc],
+                },
+            )
+            .raise_for_status()
+            .json()["report"]
+        )
+        (claim,) = report["claims"]
+        assert claim["source_type"] == "direct"
+        assert claim["verification_status"] == "pending"
+        assert client.get(f"/api/v1/claims/{claim['id']}/verification").json() == []

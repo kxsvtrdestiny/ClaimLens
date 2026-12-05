@@ -4,6 +4,7 @@ import type { VerificationStatus } from './verification'
 
 export interface Claim {
   id: string
+  report_id: string
   text: string
   source_quote: string
   claim_type: string

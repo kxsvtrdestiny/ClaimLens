@@ -3,6 +3,7 @@ import re
 from uuid import uuid4
 
 from sqlalchemy import select
+from sqlalchemy import text as sql
 from sqlalchemy.orm import Session
 
 from app.db.models.claims import Claim, ClaimExtraction, Relation
@@ -17,7 +18,7 @@ from app.schemas.claims import (
     SourceAssessment,
     SourceAssessments,
 )
-from app.services.documents import evidence_response
+from app.services.documents import current_revisions, evidence_response, lock_material_versions
 
 PROMPT_VERSION = "phase2-v2"
 RELATION_TYPES = {
@@ -52,10 +53,11 @@ class UnknownDocuments(ValueError):
 
 def load_evidence(engine, document_ids):
     if not document_ids:
-        return []
+        return {}, []
     with Session(engine) as session:
-        documents = set(session.scalars(select(Document.id).where(Document.id.in_(document_ids))))
-        if documents != set(document_ids):
+        session.execute(sql("BEGIN"))
+        revisions = current_revisions(session, document_ids)
+        if revisions.keys() != set(document_ids):
             raise UnknownDocuments("Some selected document IDs do not exist")
         rows = session.execute(
             select(Evidence, DocumentVersion.version_number)
@@ -66,7 +68,7 @@ def load_evidence(engine, document_ids):
                 DocumentVersion.version_number == Document.current_version,
             )
         )
-        return [evidence_response(evidence, version) for evidence, version in rows]
+        return revisions, [evidence_response(evidence, version) for evidence, version in rows]
 
 
 def normalize_literal(text):
@@ -148,9 +150,10 @@ def classify_sources(provider, drafts, candidates):
 
 def extract_claims(engine, provider, request):
     document_ids = list(dict.fromkeys(request.document_ids))
-    index = EvidenceIndex(load_evidence(engine, document_ids))
-    prepared = prepare_claims(provider, request.text, index)
+    versions, evidence = load_evidence(engine, document_ids)
+    prepared = prepare_claims(provider, request.text, EvidenceIndex(evidence))
     with Session(engine, expire_on_commit=False) as session, session.begin():
+        lock_material_versions(session, versions)
         return save_extraction(session, provider.model, request.text, document_ids, prepared)
 
 

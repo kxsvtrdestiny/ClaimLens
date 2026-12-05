@@ -6,6 +6,7 @@ from app.providers.deepseek import ProviderError, ProviderTimeout, ProviderUnava
 from app.schemas.claims import ClaimResponse, ExtractionResponse, ExtractRequest, RelationResponse
 from app.schemas.documents import ErrorResponse
 from app.services.claims import UnknownDocuments, claim_relations, extract_claims
+from app.services.documents import MaterialRevisionConflict
 
 router = APIRouter(prefix="/api/v1/claims", tags=["claims"])
 NOT_FOUND = {404: {"model": ErrorResponse}}
@@ -15,13 +16,15 @@ NOT_FOUND = {404: {"model": ErrorResponse}}
     "/extract",
     response_model=ExtractionResponse,
     status_code=201,
-    responses={code: {"model": ErrorResponse} for code in (404, 502, 503, 504)},
+    responses={code: {"model": ErrorResponse} for code in (404, 409, 502, 503, 504)},
 )
 def extract(payload: ExtractRequest, request: Request):
     try:
         return extract_claims(request.app.state.engine, request.app.state.claim_provider, payload)
     except UnknownDocuments as error:
         raise HTTPException(404, str(error)) from error
+    except MaterialRevisionConflict as error:
+        raise HTTPException(409, str(error)) from error
     except ProviderUnavailable as error:
         raise HTTPException(503, str(error)) from error
     except ProviderTimeout as error:

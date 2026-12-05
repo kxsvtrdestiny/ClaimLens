@@ -11,11 +11,12 @@ from app.providers.deepseek import ProviderError, ProviderTimeout, ProviderUnava
 from app.schemas.documents import ErrorResponse
 from app.schemas.reports import AuditRequest, GenerateRequest, ReportResponse, RunResponse
 from app.services.claims import UnknownDocuments
+from app.services.documents import MaterialRevisionConflict
 from app.services.reports import read_report, run_report
 
 router = APIRouter(prefix="/api/v1", tags=["reports"])
 AUDIT_IMPORT_LIMIT = 2 * 1024 * 1024
-RUN_ERRORS = {code: {"model": ErrorResponse} for code in (404, 502, 503, 504)}
+RUN_ERRORS = {code: {"model": ErrorResponse} for code in (404, 409, 502, 503, 504)}
 NOT_FOUND = {404: {"model": ErrorResponse}}
 
 
@@ -26,6 +27,8 @@ def start_run(request, payload, filename=None):
         )
     except UnknownDocuments as error:
         raise HTTPException(404, str(error)) from error
+    except MaterialRevisionConflict as error:
+        raise HTTPException(409, str(error)) from error
     except ProviderUnavailable as error:
         raise HTTPException(503, str(error)) from error
     except ProviderTimeout as error:

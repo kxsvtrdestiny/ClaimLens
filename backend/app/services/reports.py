@@ -3,6 +3,7 @@ from collections import defaultdict
 from uuid import uuid4
 
 from sqlalchemy import select
+from sqlalchemy import text as sql
 from sqlalchemy.orm import Session
 
 from app.db.models.claims import Claim, ClaimExtraction
@@ -24,7 +25,8 @@ from app.services.claims import (
     report_relations,
     save_extraction,
 )
-from app.services.documents import evidence_response
+from app.services.documents import evidence_response, lock_material_versions
+from app.services.verification import automatic_support, save_automatic_support
 
 GENERATION_PROMPT_VERSION = "phase3-v1"
 GENERATION_PROMPT = """Write a short factual report according to the writing task. Use only the
@@ -38,6 +40,7 @@ GENERATION_EXCERPT_LENGTH = 1200
 
 def material_snapshot(engine, document_ids):
     with Session(engine) as session:
+        session.execute(sql("BEGIN"))
         materials = session.execute(
             select(Document, DocumentVersion)
             .join(
@@ -108,6 +111,7 @@ def build_report(session, run, extraction, claims):
 def run_report(engine, provider, payload, input_filename=None):
     document_ids = list(dict.fromkeys(payload.document_ids))
     versions, evidence = material_snapshot(engine, document_ids)
+    reference_index = EvidenceIndex(evidence)
     material_versions = [item.model_dump() for item in versions]
     run_id = uuid4().hex
 
@@ -140,9 +144,17 @@ def run_report(engine, provider, payload, input_filename=None):
             id=run_id, input_filename=input_filename, material_versions=material_versions
         )
 
-    prepared = prepare_claims(provider, text, EvidenceIndex(evidence))
+    claim_index = EvidenceIndex(evidence) if isinstance(run, Generation) else reference_index
+    prepared = list(prepare_claims(provider, text, claim_index))
+    automatic = [automatic_support(reference_index, draft.text) for draft, _, _ in prepared]
     with Session(engine) as session, session.begin():
+        lock_material_versions(
+            session, {item.document_id: item.document_version for item in versions}
+        )
         extraction = save_extraction(session, provider.model, text, document_ids, prepared)
+        for claim, matches in zip(extraction.claims, automatic, strict=True):
+            if matches:
+                save_automatic_support(session, session.get(Claim, claim.id), matches)
         run.report_id = extraction.report_id
         session.add(run)
         session.flush()
