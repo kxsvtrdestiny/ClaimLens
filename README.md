@@ -13,27 +13,25 @@ npm.cmd --version
 git --version
 ```
 
-在第一个 PowerShell 窗口安装并启动后端。使用虚拟环境中的 Python 可直接运行，无需修改 PowerShell 执行策略。
-
-```powershell
-Set-Location backend
-py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
-```
-
-已有 `.env` 时跳过复制步骤，以保留原有配置。默认将数据写入 `backend/storage`，单文件上限为 20 MiB。相对数据路径以 `backend/` 为基准，首次启动会创建 SQLite 数据库和原件目录。材料导入无需 API Key。
-
-在第二个 PowerShell 窗口从仓库根目录执行以下命令。
+先从仓库根目录构建前端，然后切换到后端安装依赖并启动。
 
 ```powershell
 Set-Location frontend
 npm.cmd ci
-npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort
+npm.cmd run build
+Set-Location ../backend
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8001
 ```
 
-打开浏览器访问 `http://127.0.0.1:5173`。选取材料上传，点击材料名称即可查看证据和来源位置。FastAPI 文档位于 `http://127.0.0.1:8000/docs`。
+已有虚拟环境时可以跳过创建命令。保留现有的 `backend/.env`、`backend/storage/`。
+默认数据目录为 `backend/storage`，单文件上限为 20 MiB。相对数据路径以 `backend/` 为基准。
+
+打开 `http://127.0.0.1:8001`。FastAPI 同时提供前端页面和 API，接口文档在
+`http://127.0.0.1:8001/docs`。修改前端后重新执行构建。开发时也可在独立终端运行
+`npm.cmd run dev`，由 Vite 将 API 请求代理到后端的 `8001`。
 
 ## 第二阶段本地验收
 
@@ -53,7 +51,7 @@ npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ## 第三阶段本地验收
 
 沿用本地 `backend/.env` 和 `backend/storage/`。继续使用原后端端口，并确认
-`frontend/vite.config.ts` 的代理目标端口一致。配置好 `DEEPSEEK_API_KEY` 并重启前后端。
+`frontend/vite.config.ts` 的代理目标端口一致。配置好 `DEEPSEEK_API_KEY`，构建前端并重启应用。
 已有数据库在后端启动时添加报告任务表。
 
 1. 在材料库导入 UTF-8 TXT，正文为「本月处理了 42 份申请。」。
@@ -63,6 +61,20 @@ npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort
 5. 复制报告页面地址，重启后端并打开原地址，确认正文、材料版本和来源仍可读取。
 
 报告中的来源记录供人工追溯。数值、单位、语义支持及矛盾判定在后续核验阶段进行。
+
+## 第四阶段本地验收
+
+材料库导入一份 TXT，写入「本月处理了 42 份申请。」。打开「外部审查」，
+勾选该材料，分别提交以下文本。打开报告后选中目标主张，点击「核验此主张」。
+
+| 待审查文本 | 预期 |
+| --- | --- |
+| 本月处理了 42 份申请。 | 支持，引用 TXT 第 1 行，数值和单位一致。 |
+| 本月处理了 24 份申请。 | 矛盾，引用原文，确定性比对指出 24 与 42 的差异。 |
+| 本月处理了 42 份申请，其中 12 份需要补充材料。 | 对 12 份单独核验，应显示证据不足或无法验证，保留理由。 |
+
+同时检查「导入 TXT / DOCX」按钮、文件移除和材料勾选。对同一主张点击「重新核验」，
+刷新报告后确认仍可切换历史结果。语义判定需要 DeepSeek，自动化测试使用测试替身。
 
 ## 测试与构建
 

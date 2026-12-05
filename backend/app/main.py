@@ -7,8 +7,10 @@ from app.api.routes.claims import router as claims_router
 from app.api.routes.documents import router
 from app.api.routes.reports import AUDIT_IMPORT_LIMIT
 from app.api.routes.reports import router as reports_router
+from app.api.routes.verification import router as verification_router
 from app.api.upload_limit import UploadBodyLimit
 from app.core.config import environment, settings
+from app.core.web import mount_web
 from app.db.database import create_database
 from app.providers.deepseek import DeepSeekProvider
 
@@ -43,10 +45,12 @@ def create_app(data_dir=None, max_upload_bytes=None, claim_provider=None):
         finally:
             app.state.engine.dispose()
 
-    app = FastAPI(title="ClaimLens", version="0.3.0", lifespan=lifespan)
+    app = FastAPI(title="ClaimLens", version="0.4.0", lifespan=lifespan)
     app.include_router(router)
     app.include_router(claims_router)
     app.include_router(reports_router)
+    app.include_router(verification_router)
+    mount_web(app)
     app.add_middleware(
         UploadBodyLimit, max_file_bytes=upload_limit, path="/api/v1/documents/upload"
     )

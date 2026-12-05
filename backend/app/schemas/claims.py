@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from app.schemas.documents import EvidenceResponse
+from app.schemas.verification import Status
 
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
 ClaimText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
@@ -62,7 +63,7 @@ class ClaimResponse(BaseModel):
     source_type: SourceType
     source_rationale: str
     needs_human_review: bool
-    verification_status: Literal["pending"]
+    verification_status: Status
     created_at: datetime
     updated_at: datetime
 

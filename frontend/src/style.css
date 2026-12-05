@@ -54,3 +54,71 @@ button.secondary { color: #17634f; background: #e2f1e9; }
   .report-layout { grid-template-columns: minmax(0, 1fr); }
   nav { gap: .8rem; height: auto; min-height: 64px; padding-block: .6rem; }
 }
+
+:root {
+  color: #17253d;
+  background: #f4f6fb;
+  font-family: Inter, "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+}
+header { background: #111d33; border-bottom: 1px solid #2b3850; }
+nav, main { max-width: 1220px; }
+nav { min-height: 66px; }
+.brand span { background: #dbe5ff; color: #243f86; }
+.nav-links { color: #e0e8fb; gap: .25rem 1.2rem; }
+.nav-links a { padding-block: .5rem; }
+.nav-links a:hover { color: #fff; text-decoration: underline; text-underline-offset: .3rem; }
+main { padding-block: clamp(2rem, 5vw, 4rem); }
+h1 { letter-spacing: -.035em; }
+.heading p, .hash { color: #53637b; }
+.workspace-heading { margin-bottom: 1.55rem; }
+.workspace-heading p { margin-top: .55rem; }
+.panel { border-color: #dbe2ee; border-radius: 16px; box-shadow: 0 3px 14px #17253d09; }
+button { background: #3458bf; font-weight: 650; }
+button:not(:disabled):hover { background: #294ba9; }
+button.secondary, button.secondary:not(:disabled):hover { color: #284890; background: #eef3ff; }
+button.secondary:hover { box-shadow: inset 0 0 0 1px #abbfeb; }
+:focus-visible { outline: 2px solid #4469d1; outline-offset: 3px; }
+.format { background: #eaf0ff; color: #304e98; }
+.review-form { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(260px, 1fr); gap: 1.25rem; align-items: start; }
+.review-input, .review-sidebar { padding: clamp(1rem, 3vw, 1.5rem); min-width: 0; }
+.section-bar { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+.review-input label, .review-sidebar legend { font-size: 1.1rem; font-weight: 750; }
+.review-input textarea {
+  display: block; width: 100%; margin-top: 1rem; padding: 1rem;
+  min-height: 280px; resize: vertical; line-height: 1.65;
+  background: #f9faff; border: 1px solid #d9e2f2; border-radius: 12px;
+}
+.review-input textarea::placeholder { color: #60708a; }
+.import-button { font-size: .875rem; }
+.text-count { font-size: .82rem; color: #53637b; text-align: right; margin-top: .6rem; }
+.selected-file {
+  display: flex; align-items: center; gap: .9rem; padding: 1rem; margin-top: 1rem;
+  background: #f5f8ff; border: 1px solid #dbe6ff; border-radius: 12px; overflow-wrap: anywhere;
+}
+.selected-file button { margin-left: auto; flex-shrink: 0; }
+.material-count { margin-top: .3rem; color: #53637b; font-size: .86rem; }
+.material-options { display: grid; gap: .55rem; margin-top: .9rem; max-height: 19rem; overflow: auto; padding: 3px; }
+.material-option {
+  display: flex; align-items: start; gap: .65rem; padding: .65rem .75rem; cursor: pointer;
+  border: 1px solid #dbe2ee; border-radius: 10px; overflow-wrap: anywhere;
+}
+.material-option:has(input:checked) { background: #f0f4ff; border-color: #8ca6e9; }
+.material-option input { margin-top: .32rem; accent-color: #3458bf; flex: 0 0 auto; }
+.material-option strong { font-size: .9rem; }
+.material-option small { display: block; color: #53637b; font-size: .8rem; }
+.review-submit { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #e1e7f1; }
+.review-submit button { width: 100%; }
+.review-submit p { color: #53637b; font-size: .8rem; margin-top: .7rem; line-height: 1.6; }
+.review-input .error { margin-top: .8rem; margin-bottom: 0; }
+.verification-panel { background: #f5f7fd; border: 1px solid #dbe2ee; border-radius: 12px; padding: .9rem; margin-top: 1rem; }
+.verification-panel button { font-size: .85rem; padding: .5rem .7rem; }
+.status-pill { color: #374966; background: #e5ebf5; font-size: .8rem; font-weight: 700; border-radius: 999px; padding: .25rem .65rem; }
+.status-pill[data-status="supported"] { color: #155737; background: #d7f5e4; }
+.status-pill[data-status="partially_supported"], .status-pill[data-status="unsupported"] { color: #714405; background: #fff0ce; }
+.status-pill[data-status="contradicted"] { color: #962a28; background: #fce4e4; }
+.verification-panel blockquote { margin-top: .4rem; border-left: 2px solid #9cb3e9; padding-left: .7rem; white-space: pre-wrap; }
+.history-picker { display: block; margin-top: .6rem; font-size: .85rem; }
+@media (max-width: 760px) {
+  .review-form { grid-template-columns: minmax(0, 1fr); }
+  .review-input textarea { min-height: 190px; }
+}

@@ -1,5 +1,6 @@
 import axios from 'axios'
 import type { Evidence } from '../types/documents'
+import type { VerificationStatus } from './verification'
 
 export interface Claim {
   id: string
@@ -12,7 +13,7 @@ export interface Claim {
   source_type: 'direct' | 'paraphrased' | 'synthesized' | 'inferred' | 'external' | 'model_generated'
   source_rationale: string
   needs_human_review: boolean
-  verification_status: 'pending'
+  verification_status: VerificationStatus
   candidates: Evidence[]
 }
 
