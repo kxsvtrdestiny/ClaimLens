@@ -1,4 +1,5 @@
 import json
+import re
 from uuid import uuid4
 
 from sqlalchemy import select
@@ -18,7 +19,7 @@ from app.schemas.claims import (
 )
 from app.services.documents import evidence_response
 
-PROMPT_VERSION = "phase2-v1"
+PROMPT_VERSION = "phase2-v2"
 RELATION_TYPES = {
     "direct": "DERIVED_FROM",
     "paraphrased": "PARAPHRASES",
@@ -68,6 +69,21 @@ def load_evidence(engine, document_ids):
         return [evidence_response(evidence, version) for evidence, version in rows]
 
 
+def normalize_literal(text):
+    # CJK layout often inserts spaces around numbers. Keep spaces between digits and words.
+    text = " ".join(text.split())
+    return re.sub(r"(?<=[\u3400-\u9fff]) +| +(?=[\u3400-\u9fff])", "", text)
+
+
+def exact_candidates(draft, candidates):
+    claim = normalize_literal(draft.text).removesuffix("。")
+    return [
+        item.evidence_id
+        for item in candidates
+        if claim and normalize_literal(item.content).removesuffix("。") == claim
+    ]
+
+
 def classify_sources(provider, drafts, candidates):
     pending = SourceAssessment(
         source_type="model_generated",
@@ -106,6 +122,14 @@ def classify_sources(provider, drafts, candidates):
             if not set(ids).issubset(by_id):
                 raise ProviderError("DeepSeek cited evidence outside the claim's candidates")
             if assessment.source_type == "model_generated":
+                matches = exact_candidates(drafts[offset], candidates[offset])
+                if matches:
+                    results[offset] = SourceAssessment(
+                        source_type="direct",
+                        rationale="主张与证据片段的文字一致，已统一排版空格和句末句号。",
+                        evidence_ids=matches,
+                        needs_human_review=False,
+                    )
                 continue
             if assessment.source_type == "external":
                 ids = []
@@ -113,7 +137,7 @@ def classify_sources(provider, drafts, candidates):
             elif not ids or (assessment.source_type == "synthesized" and len(ids) < 2):
                 continue
             elif assessment.source_type == "direct" and not all(
-                " ".join(drafts[offset].text.split()) in " ".join(by_id[id_].content.split())
+                normalize_literal(drafts[offset].text) in normalize_literal(by_id[id_].content)
                 for id_ in ids
             ):
                 continue

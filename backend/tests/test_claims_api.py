@@ -37,6 +37,8 @@ class TestProvider:
             raise ProviderTimeout("DeepSeek request timed out")
         if schema is DraftClaims:
             draft = {**DRAFT}
+            if self.mode in {"compact", "compact_no_source"}:
+                draft["text"] = "本月处理了42份申请。"
             if self.mode == "bad_quote":
                 draft["source_quote"] = "不存在的原文"
             return schema.model_validate({"claims": [draft]})
@@ -44,6 +46,8 @@ class TestProvider:
         for item in content:
             candidates = item["candidates"]
             ids = [candidate["id"] for candidate in candidates[:1]]
+            if self.mode == "compact_no_source":
+                ids = []
             if self.mode == "foreign_id":
                 ids = ["hallucinated"]
             assessments.append(
@@ -136,3 +140,23 @@ def test_missing_key_returns_503(tmp_path):
     provider = DeepSeekProvider("", "https://api.deepseek.com", "deepseek-chat")
     with TestClient(create_app(tmp_path, claim_provider=provider)) as client:
         assert extract(client).status_code == 503
+
+
+@pytest.mark.parametrize("mode", ["compact", "compact_no_source"])
+def test_chinese_layout_spacing_preserves_direct_source(tmp_path, mode):
+    with TestClient(create_app(tmp_path, claim_provider=TestProvider(mode))) as client:
+        selected = import_txt(client, "source.txt", TEXT)
+        (claim,) = extract(client, selected).raise_for_status().json()["claims"]
+        assert claim["source_type"] == "direct"
+        assert claim["verification_status"] == "pending"
+        (relation,) = client.get(f"{CLAIMS}/{claim['id']}/relations").raise_for_status().json()
+        assert relation["evidence"]["content"] == TEXT
+
+
+def test_literal_fallback_does_not_join_separate_digits(tmp_path):
+    provider = TestProvider("compact_no_source")
+    with TestClient(create_app(tmp_path, claim_provider=provider)) as client:
+        document_id = import_txt(client, "source.txt", "本月处理了 4 2 份申请。")
+        (claim,) = extract(client, document_id).raise_for_status().json()["claims"]
+        assert claim["candidates"]
+        assert claim["source_type"] == "model_generated"
