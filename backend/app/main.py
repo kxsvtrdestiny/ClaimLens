@@ -5,6 +5,8 @@ from pydantic import BaseModel
 
 from app.api.routes.claims import router as claims_router
 from app.api.routes.documents import router
+from app.api.routes.reports import AUDIT_IMPORT_LIMIT
+from app.api.routes.reports import router as reports_router
 from app.api.upload_limit import UploadBodyLimit
 from app.core.config import environment, settings
 from app.db.database import create_database
@@ -41,10 +43,18 @@ def create_app(data_dir=None, max_upload_bytes=None, claim_provider=None):
         finally:
             app.state.engine.dispose()
 
-    app = FastAPI(title="ClaimLens", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="ClaimLens", version="0.3.0", lifespan=lifespan)
     app.include_router(router)
     app.include_router(claims_router)
-    app.add_middleware(UploadBodyLimit, max_file_bytes=upload_limit)
+    app.include_router(reports_router)
+    app.add_middleware(
+        UploadBodyLimit, max_file_bytes=upload_limit, path="/api/v1/documents/upload"
+    )
+    app.add_middleware(
+        UploadBodyLimit,
+        max_file_bytes=min(upload_limit, AUDIT_IMPORT_LIMIT),
+        path="/api/v1/audits/import",
+    )
 
     @app.get("/api/v1/health", response_model=HealthResponse)
     def health():

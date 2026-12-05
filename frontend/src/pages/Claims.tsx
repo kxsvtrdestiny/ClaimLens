@@ -6,7 +6,7 @@ import type { Claim, Extraction } from '../api/claims'
 import { errorMessage, listDocuments } from '../api/documents'
 import type { Material } from '../types/documents'
 
-const sourceLabels: Record<Claim['source_type'], string> = {
+export const sourceLabels: Record<Claim['source_type'], string> = {
   direct: '直接来源',
   paraphrased: '改写',
   synthesized: '综合',

@@ -149,68 +149,86 @@ def classify_sources(provider, drafts, candidates):
 def extract_claims(engine, provider, request):
     document_ids = list(dict.fromkeys(request.document_ids))
     index = EvidenceIndex(load_evidence(engine, document_ids))
+    prepared = prepare_claims(provider, request.text, index)
+    with Session(engine, expire_on_commit=False) as session, session.begin():
+        return save_extraction(session, provider.model, request.text, document_ids, prepared)
+
+
+def prepare_claims(provider, text, index):
     drafts = provider.generate_structured(
-        EXTRACTION_PROMPT, json.dumps({"input_text": request.text}, ensure_ascii=False), DraftClaims
+        EXTRACTION_PROMPT, json.dumps({"input_text": text}, ensure_ascii=False), DraftClaims
     ).claims
-    if any(draft.source_quote not in request.text for draft in drafts):
+    if any(draft.source_quote not in text for draft in drafts):
         raise ProviderError("DeepSeek returned a source quote absent from the input")
     candidates = [index.search(draft.text) for draft in drafts]
     assessments = classify_sources(provider, drafts, candidates)
+    return zip(drafts, assessments, candidates, strict=True)
+
+
+def save_extraction(session, model, text, document_ids, prepared):
     report_id = uuid4().hex
-    with Session(engine, expire_on_commit=False) as session, session.begin():
-        session.add(
-            ClaimExtraction(
-                id=report_id,
-                text=request.text,
-                document_ids=document_ids,
-                model=provider.model,
-                prompt_version=PROMPT_VERSION,
-            )
+    session.add(
+        ClaimExtraction(
+            id=report_id,
+            text=text,
+            document_ids=document_ids,
+            model=model,
+            prompt_version=PROMPT_VERSION,
         )
+    )
+    session.flush()
+    claims = []
+    for draft, assessment, evidence in prepared:
+        claim = Claim(
+            id=uuid4().hex,
+            report_id=report_id,
+            **draft.model_dump(),
+            source_type=assessment.source_type,
+            source_rationale=assessment.rationale,
+            needs_human_review=assessment.needs_human_review,
+        )
+        session.add(claim)
         session.flush()
-        claims = []
-        for draft, assessment, evidence in zip(drafts, assessments, candidates, strict=True):
-            claim = Claim(
-                id=uuid4().hex,
-                report_id=report_id,
-                **draft.model_dump(),
-                source_type=assessment.source_type,
-                source_rationale=assessment.rationale,
-                needs_human_review=assessment.needs_human_review,
-            )
-            session.add(claim)
-            session.flush()
-            session.add_all(
-                [
-                    Relation(
-                        id=uuid4().hex,
-                        source_node_id=claim.id,
-                        target_node_id=evidence_id,
-                        relation_type=RELATION_TYPES[assessment.source_type],
-                        metadata_json={
-                            "rationale": assessment.rationale,
-                            "prompt_version": PROMPT_VERSION,
-                        },
-                    )
-                    for evidence_id in assessment.evidence_ids
-                ]
-            )
-            claims.append(ExtractedClaim.model_validate({**vars(claim), "candidates": evidence}))
-        return ExtractionResponse(report_id=report_id, model=provider.model, claims=claims)
+        session.add_all(
+            [
+                Relation(
+                    id=uuid4().hex,
+                    source_node_id=claim.id,
+                    target_node_id=evidence_id,
+                    relation_type=RELATION_TYPES[assessment.source_type],
+                    metadata_json={
+                        "rationale": assessment.rationale,
+                        "prompt_version": PROMPT_VERSION,
+                    },
+                )
+                for evidence_id in assessment.evidence_ids
+            ]
+        )
+        claims.append(ExtractedClaim.model_validate({**vars(claim), "candidates": evidence}))
+    return ExtractionResponse(report_id=report_id, model=model, claims=claims)
 
 
 def claim_relations(session, claim_id):
+    return read_relations(session, Relation.source_node_id == claim_id)
+
+
+def report_relations(session, report_id):
+    claim_ids = select(Claim.id).where(Claim.report_id == report_id)
+    return read_relations(session, Relation.source_node_id.in_(claim_ids))
+
+
+def read_relations(session, predicate):
     rows = session.execute(
         select(Relation, Evidence, DocumentVersion.version_number)
         .join(Evidence, Relation.target_node_id == Evidence.id)
         .join(DocumentVersion, Evidence.version_id == DocumentVersion.id)
-        .where(Relation.source_node_id == claim_id)
+        .where(predicate)
         .order_by(Evidence.document_id, DocumentVersion.version_number, Evidence.position)
     )
     return [
         RelationResponse(
             id=relation.id,
-            source_node_id=claim_id,
+            source_node_id=relation.source_node_id,
             target_node_id=evidence.id,
             relation_type=relation.relation_type,
             evidence=evidence_response(evidence, version),

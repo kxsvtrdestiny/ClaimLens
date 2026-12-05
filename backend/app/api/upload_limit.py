@@ -6,8 +6,9 @@ from starlette.responses import JSONResponse
 class UploadBodyLimit:
     """Bound multipart spooling before FastAPI binds the uploaded file."""
 
-    def __init__(self, app, max_file_bytes):
+    def __init__(self, app, max_file_bytes, path):
         self.app = app
+        self.path = path
         self.body_limit = max_file_bytes + 64 * 1024
         self.message = f"Upload exceeds {max_file_bytes} file bytes plus multipart overhead"
 
@@ -15,7 +16,7 @@ class UploadBodyLimit:
         if (
             scope["type"] != "http"
             or scope["method"] != "POST"
-            or scope["path"].rstrip("/") != "/api/v1/documents/upload"
+            or scope["path"].rstrip("/") != self.path
         ):
             await self.app(scope, receive, send)
             return
