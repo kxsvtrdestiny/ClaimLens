@@ -1,3 +1,4 @@
+import { EvidenceLocation } from '../components/EvidenceLocation'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
@@ -92,7 +93,7 @@ export function Claims() {
           <ul>{claim.candidates.map(item => <li key={item.evidence_id}>
             <Link className="back" to={`/documents/${item.document_id}`}>查看原始材料</Link>
             <pre>{item.content}</pre>
-            <pre>{JSON.stringify(item.locator, null, 2)}</pre>
+            <EvidenceLocation locator={item.locator} />
           </li>)}</ul>
         </details>}
       </article>)}

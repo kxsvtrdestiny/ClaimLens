@@ -1,3 +1,4 @@
+import { EvidenceLocation } from '../components/EvidenceLocation'
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -115,6 +116,11 @@ function LineagePage({ id }: { id: string }) {
     </div>
     {error && <p className="error" role="alert">{error}</p>}
     {!flow && !error && <p role="status">正在加载来源…</p>}
+    {flow && <div className="lineage-key" aria-label="图例">
+      <span><i className="key-swatch evidence-swatch" />证据</span>
+      <span><i className="key-swatch" />主张</span>
+      <span>箭头指向下游</span>
+    </div>}
     {flow && <div className="lineage-layout">
       <section className="panel lineage-canvas" aria-label="来源有向图">
         <ReactFlow key={id + ':' + revision} {...flow} fitView nodesConnectable={false}
@@ -142,7 +148,7 @@ function LineagePage({ id }: { id: string }) {
         {node?.evidence && <>
           <h2>{node.filename} · 版本 {node.evidence.document_version}</h2>
           <pre>{node.evidence.content}</pre>
-          <pre>{JSON.stringify(node.evidence.locator, null, 2)}</pre>
+          <EvidenceLocation locator={node.evidence.locator} />
           <Link to={`/documents/${node.evidence.document_id}`}>查看材料版本</Link>
         </>}
         {edges.length > 0 && <details>

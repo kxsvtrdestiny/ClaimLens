@@ -1,8 +1,10 @@
 from pathlib import PurePosixPath
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Form, HTTPException, Request, Response, UploadFile
+from fastapi.responses import JSONResponse
 from pydantic import ValidationError
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.db.models.reports import AuditRun, Generation
@@ -12,6 +14,7 @@ from app.schemas.documents import ErrorResponse
 from app.schemas.reports import AuditRequest, GenerateRequest, ReportResponse, RunResponse
 from app.services.claims import UnknownDocuments
 from app.services.documents import MaterialRevisionConflict
+from app.services.export import audit_histories, report_csv
 from app.services.reports import read_report, run_report
 
 router = APIRouter(prefix="/api/v1", tags=["reports"])
@@ -103,3 +106,24 @@ def report_detail(report_id: str, request: Request):
         if report is None:
             raise HTTPException(404, "Report not found")
         return report
+
+
+@router.get("/reports/{report_id}/export", responses=NOT_FOUND)
+def export_report(report_id: str, request: Request, format: Literal["json", "csv"] = "json"):
+    with Session(request.app.state.engine) as session:
+        session.execute(text("BEGIN"))
+        report = read_report(session, report_id)
+        if report is None:
+            raise HTTPException(404, "Report not found")
+        histories = audit_histories(session, report)
+
+    headers = {
+        "Content-Disposition": f'attachment; filename="claimlens-{report.report_id}.{format}"',
+        "Cache-Control": "no-store",
+    }
+    if format == "csv":
+        return Response(report_csv(report, histories), media_type="text/csv", headers=headers)
+    return JSONResponse(
+        {"report": report.model_dump(mode="json"), "verification_history": histories},
+        headers=headers,
+    )

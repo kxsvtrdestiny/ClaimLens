@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 
 from app.api.routes.claims import router as claims_router
+from app.api.routes.dashboard import router as dashboard_router
 from app.api.routes.documents import router
 from app.api.routes.lineage import router as lineage_router
 from app.api.routes.reports import AUDIT_IMPORT_LIMIT
@@ -46,12 +47,13 @@ def create_app(data_dir=None, max_upload_bytes=None, claim_provider=None):
         finally:
             app.state.engine.dispose()
 
-    app = FastAPI(title="ClaimLens", version="0.5.0", lifespan=lifespan)
+    app = FastAPI(title="ClaimLens", version="0.6.0", lifespan=lifespan)
     app.include_router(router)
     app.include_router(claims_router)
     app.include_router(reports_router)
     app.include_router(verification_router)
     app.include_router(lineage_router)
+    app.include_router(dashboard_router)
     mount_web(app)
     app.add_middleware(
         UploadBodyLimit, max_file_bytes=upload_limit, path="/api/v1/documents/upload"

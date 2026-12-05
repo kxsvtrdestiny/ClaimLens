@@ -4,6 +4,8 @@ export interface Material {
   file_type: 'pdf' | 'docx' | 'csv' | 'txt'
   content_hash: string
   current_version: number
+  size_bytes?: number | null
+  parse_status?: 'parsed'
   created_at: string
   updated_at: string
 }

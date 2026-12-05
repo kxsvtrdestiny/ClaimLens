@@ -1,7 +1,10 @@
+import { EvidenceLocation } from '../components/EvidenceLocation'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { errorMessage, listDocuments } from '../api/documents'
+import { verificationLabels } from '../api/verification'
+import type { VerificationStatus } from '../api/verification'
 import { getReport, startReport } from '../api/reports'
 import type { Report, ReportKind } from '../api/reports'
 import type { Material } from '../types/documents'
@@ -15,12 +18,16 @@ export function ReportForm({ kind }: { kind: ReportKind }) {
   const picker = useRef<HTMLInputElement>(null)
   const [file, setFile] = useState<File | null>(null)
   const [selected, setSelected] = useState<string[]>([])
+  const [materialFilter, setMaterialFilter] = useState('')
   const [materials, setMaterials] = useState<Material[]>([])
   const [loading, setLoading] = useState(true)
   const [materialsError, setMaterialsError] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const navigate = useNavigate()
+  const visibleMaterials = materials.filter(item =>
+    item.filename.toLocaleLowerCase().includes(materialFilter.trim().toLocaleLowerCase()),
+  )
 
   useEffect(() => {
     const controller = new AbortController()
@@ -84,10 +91,15 @@ export function ReportForm({ kind }: { kind: ReportKind }) {
           <legend>{generation ? '写作材料' : '参考材料'}</legend>
           <p className="material-count">{generation ? '至少选一份' : '可选'} · 已选 {selected.length} 份</p>
           {loading && <p role="status">正在读取材料…</p>}
-          {!loading && !materialsError && materials.length === 0 && <p>暂无材料。<Link to="/">前往材料库</Link></p>}
+          {!loading && !materialsError && materials.length === 0 && <p>暂无材料。<Link to="/documents">前往材料库</Link></p>}
           {materialsError && <p role="alert" className="error">{materialsError}</p>}
+          {materials.length > 0 && <label className="material-search">查找材料
+            <input type="search" value={materialFilter} placeholder="按文件名筛选"
+              onChange={event => setMaterialFilter(event.target.value)} />
+          </label>}
+          {materials.length > 0 && visibleMaterials.length === 0 && <p className="material-count">没有匹配的材料。</p>}
           <div className="material-options">
-            {materials.map(material => <label className="material-option" key={material.id}>
+            {visibleMaterials.map(material => <label className="material-option" key={material.id}>
               <input type="checkbox" checked={selected.includes(material.id)}
                 disabled={selected.length >= 50 && !selected.includes(material.id)}
                 onChange={event => {
@@ -117,7 +129,8 @@ export function ReportDetail() {
 function LoadedReport({ id }: { id: string }) {
   const [report, setReport] = useState<Report | null>(null)
   const [error, setError] = useState('')
-  const [selected, setSelected] = useState(0)
+  const [selected, setSelected] = useState('')
+  const [statusFilter, setStatusFilter] = useState<VerificationStatus | ''>('')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -130,13 +143,21 @@ function LoadedReport({ id }: { id: string }) {
   if (error) return <p className="error" role="alert">{error}</p>
   if (!report) return <p role="status">正在读取报告…</p>
   const generation = report.kind === 'generation'
-  const claim = report.claims[selected]
+  const visible = report.claims.filter(item => !statusFilter || item.verification_status === statusFilter)
+  const claim = visible.find(item => item.id === selected) ?? visible[0]
+  const filters = [...new Set(report.claims.map(item => item.verification_status))]
+  if (statusFilter && !filters.includes(statusFilter)) filters.push(statusFilter)
+  const exportUrl = '/api/v1/reports/' + encodeURIComponent(id) + '/export'
   const filenames = new Map(report.material_versions.map(item => [item.document_id, item.filename]))
   return <>
     <Link className="back" to={generation ? '/write' : '/review'}>← {generation ? 'AI 写作' : '外部文本审查'}</Link>
     <div className="heading">
       <div><h1>{generation ? '写作报告' : '审查报告'}</h1>
         <p>{report.model} · {report.claims.length} 条主张</p>
+      </div>
+      <div className="report-exports" aria-label="下载审计结果">
+        <a className="button-link secondary" href={exportUrl + '?format=csv'} download>导出 CSV ↓</a>
+        <a className="button-link secondary" href={exportUrl + '?format=json'} download>导出 JSON ↓</a>
       </div>
     </div>
     <div className="report-layout">
@@ -154,32 +175,50 @@ function LoadedReport({ id }: { id: string }) {
           {report.generation_evidence.map(item => <article className="report-evidence" key={item.evidence_id}>
             <Link to={`/documents/${item.document_id}`}>{filenames.get(item.document_id) ?? item.document_id}</Link>
             <pre>{item.excerpt}</pre>
-            <pre>{JSON.stringify(item.locator, null, 2)}</pre>
+            <EvidenceLocation locator={item.locator} />
           </article>)}
         </details>}
       </section>
       <section className="panel fragment claim-result">
         <h2>主张与来源</h2>
-        {!claim && <p>未提取到事实主张。</p>}
-        {claim && <>
-          <label htmlFor="report-claim">选择主张</label>
-          <select id="report-claim" value={selected} onChange={event => setSelected(Number(event.target.value))}>
-            {report.claims.map((item, index) => <option value={index} key={item.id}>{item.text}</option>)}
+        {report.claims.length > 0 && <label className="claim-filter">核验状态
+          <select value={statusFilter} onChange={event => setStatusFilter(event.target.value as VerificationStatus | '')}>
+            <option value="">所有主张</option>
+            {filters.map(status => <option value={status} key={status}>{verificationLabels[status]}</option>)}
           </select>
-          <p><strong>{claim.text}</strong></p>
+        </label>}
+        {visible.length > 0 && <div className="claim-picker" role="group" aria-label="选择主张">
+          {visible.map(item => <button key={item.id} type="button" className="claim-choice"
+            aria-pressed={claim?.id === item.id} onClick={() => setSelected(item.id)}>
+            <span>{item.text}</span>
+            <span className="status-pill" data-status={item.verification_status}>{verificationLabels[item.verification_status]}</span>
+          </button>)}
+        </div>}
+        {!claim && <p>{statusFilter ? '没有符合此状态的主张。' : '未提取到事实主张。'}</p>}
+        {claim && <>
+          <h3 className="claim-detail-title">{claim.text}</h3>
           <p>{sourceLabels[claim.source_type]}{claim.needs_human_review && ' · 来源待人工确认'}</p>
           <p>原文摘录：{claim.source_quote}</p>
           <p>分类依据：{claim.source_rationale}</p>
           <Link to={`/lineage/${claim.id}`}>查看来源谱系</Link>
           <ClaimVerification key={claim.id} claimId={claim.id}
-            status={claim.verification_status} filenames={filenames} />
+            status={claim.verification_status} filenames={filenames}
+            onVerified={result => {
+              setSelected(claim.id)
+              setStatusFilter('')
+              setReport(current => current && ({
+                ...current,
+                claims: current.claims.map(item => item.id === claim.id
+                  ? { ...item, verification_status: result.verification_status } : item),
+              }))
+            }} />
           {claim.relations.length === 0 && <p>暂无已关联的证据。</p>}
           {claim.relations.map(({ id: relationId, evidence }) => <article className="report-evidence" key={relationId}>
             <Link to={`/documents/${evidence.document_id}`}>
               {filenames.get(evidence.document_id) ?? evidence.document_id}
             </Link> · 版本 {evidence.document_version}
             <pre>{evidence.content}</pre>
-            <pre>{JSON.stringify(evidence.locator, null, 2)}</pre>
+            <EvidenceLocation locator={evidence.locator} />
           </article>)}
         </>}
       </section>

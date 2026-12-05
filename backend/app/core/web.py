@@ -17,6 +17,7 @@ def mount_web(app):
     for path in (
         "/",
         "/claims",
+        "/documents",
         "/write",
         "/review",
         "/documents/{id}",

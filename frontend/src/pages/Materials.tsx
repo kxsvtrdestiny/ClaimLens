@@ -3,6 +3,8 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import { errorMessage, listDocuments, loadDocument, uploadDocument } from '../api/documents'
 import type { Material } from '../types/documents'
 
+import { EvidenceLocation } from '../components/EvidenceLocation'
+import { formatSize } from '../utils/evidence'
 import { Versions } from './Versions'
 
 export function Materials() {
@@ -40,6 +42,13 @@ export function Materials() {
     }
   }
 
+  const [search, setSearch] = useState('')
+  const [format, setFormat] = useState('')
+  const matching = documents?.filter(item =>
+    (!format || item.file_type === format) &&
+    item.filename.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()),
+  )
+
   return <>
     <div className="heading">
       <div><h1>材料库</h1><p>导入原始材料，查看带来源位置的证据片段。</p></div>
@@ -53,13 +62,25 @@ export function Materials() {
     {notice && <p role="status" className="notice">{notice}</p>}
     {uploadError && <p role="alert" className="error">{uploadError}</p>}
     {listError && <p role="alert" className="error">{listError}</p>}
-    <section className="panel" aria-label="已导入材料">
-      <div className="table-head"><strong>已导入材料</strong><span>PDF · DOCX · CSV · TXT</span></div>
+    <section className="panel material-library" aria-label="已导入材料">
+      <div className="library-toolbar">
+        <label>查找材料<input type="search" value={search} placeholder="输入文件名"
+          onChange={event => setSearch(event.target.value)} /></label>
+        <label>文件格式<select value={format} onChange={event => setFormat(event.target.value)}>
+          <option value="">全部格式</option>
+          {['pdf', 'docx', 'csv', 'txt'].map(value => <option key={value} value={value}>{value.toUpperCase()}</option>)}
+        </select></label>
+        <span className="hash">{matching?.length ?? 0} 份材料</span>
+      </div>
       {!documents && !listError && <p className="empty" role="status">正在加载材料…</p>}
       {documents?.length === 0 && <p className="empty">暂无材料。导入一个文件即可开始。</p>}
-      {documents?.map(document => <Link className="material" key={document.id} to={`/documents/${document.id}`}>
-        <span className="format">{document.file_type.toUpperCase()}</span>
-        <strong>{document.filename}</strong><span className="version">版本 {document.current_version} →</span>
+      {documents && documents.length > 0 && !matching?.length && <p className="empty">没有匹配的材料。</p>}
+      {!!matching?.length && <div className="library-columns" aria-hidden="true"><span>文件</span><span>大小</span><span>当前版本</span><span>解析状态</span></div>}
+      {matching?.map(document => <Link className="material library-row" key={document.id} to={`/documents/${document.id}`}>
+        <span className="material-name"><span className="format">{document.file_type.toUpperCase()}</span><strong>{document.filename}</strong></span>
+        <span>{formatSize(document.size_bytes)}</span>
+        <span>版本 {document.current_version}</span>
+        <span className="status-pill" data-status="supported">已解析</span>
       </Link>)}
     </section>
   </>
@@ -85,7 +106,7 @@ function Detail({ id }: { id: string }) {
   }, [id, revision])
 
   return <>
-    <Link to="/" className="back">← 返回材料库</Link>
+    <Link to="/documents" className="back">← 返回材料库</Link>
     {message && <p role="alert" className="error">{message}</p>}
     {!result && !message && <p role="status">正在加载证据…</p>}
     {result && <>
@@ -98,7 +119,7 @@ function Detail({ id }: { id: string }) {
       <section className="panel" aria-label="证据片段">
         {result.evidence.filter(item => item.document_version === result.document.current_version).map(item => <article className="fragment" key={item.evidence_id}>
           <pre>{item.content}</pre>
-          <details><summary>来源位置</summary><pre>{JSON.stringify(item.locator, null, 2)}</pre></details>
+          <EvidenceLocation locator={item.locator} />
         </article>)}
       </section>
     </>}

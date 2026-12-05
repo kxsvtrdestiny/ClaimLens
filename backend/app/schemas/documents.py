@@ -12,6 +12,8 @@ class DocumentResponse(BaseModel):
     file_type: Literal["pdf", "docx", "csv", "txt"]
     content_hash: str
     current_version: int
+    size_bytes: int | None = None
+    parse_status: Literal["parsed"] = "parsed"
     created_at: datetime
     updated_at: datetime
 

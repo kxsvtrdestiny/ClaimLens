@@ -47,7 +47,17 @@ def upload(request: Request, response: Response, file: UploadFile):
         raise HTTPException(422, str(error)) from error
     if duplicate:
         response.status_code = 200
-    return UploadResponse(document=DocumentResponse.model_validate(document), duplicate=duplicate)
+    return UploadResponse(document=describe(document, request), duplicate=duplicate)
+
+
+def describe(document, request):
+    directory = request.app.state.directory / "originals"
+    path = directory / PurePosixPath(document.storage_path).name
+    try:
+        size = path.stat().st_size
+    except OSError:
+        size = None
+    return DocumentResponse.model_validate(document).model_copy(update={"size_bytes": size})
 
 
 def require_document(session, document_id):
@@ -60,15 +70,14 @@ def require_document(session, document_id):
 @router.get("", response_model=list[DocumentResponse])
 def list_documents(request: Request):
     with Session(request.app.state.engine) as session:
-        return list(
-            session.scalars(select(Document).order_by(Document.created_at.desc(), Document.id))
-        )
+        rows = session.scalars(select(Document).order_by(Document.created_at.desc(), Document.id))
+        return [describe(document, request) for document in rows]
 
 
 @router.get("/{document_id}", response_model=DocumentResponse, responses=NOT_FOUND)
 def document_detail(document_id: str, request: Request):
     with Session(request.app.state.engine) as session:
-        return require_document(session, document_id)
+        return describe(require_document(session, document_id), request)
 
 
 @router.get("/{document_id}/evidence", response_model=list[EvidenceResponse], responses=NOT_FOUND)

@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Link, NavLink, Navigate, Route, Routes } from 'react-router-dom'
+import { Dashboard } from './pages/Dashboard'
 import { Claims } from './pages/Claims'
 import { MaterialDetail, Materials } from './pages/Materials'
 import { ReportDetail, ReportForm } from './pages/Reports'
@@ -11,14 +12,17 @@ export default function App() {
     <header><nav aria-label="主导航">
       <Link to="/" className="brand"><span aria-hidden="true">CL</span> ClaimLens</Link>
       <div className="nav-links">
-        <Link to="/claims">主张提取</Link>
-        <Link to="/write">AI 写作</Link>
-        <Link to="/review">外部审查</Link>
+        <NavLink to="/" end>总览</NavLink>
+        <NavLink to="/documents">材料库</NavLink>
+        <NavLink to="/claims">主张提取</NavLink>
+        <NavLink to="/write">AI 写作</NavLink>
+        <NavLink to="/review">外部审查</NavLink>
       </div>
     </nav></header>
     <main>
       <Routes>
-        <Route path="/" element={<Materials />} />
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/documents" element={<Materials />} />
         <Route path="/claims" element={<Claims />} />
         <Route path="/write" element={<ReportForm key="generation" kind="generation" />} />
         <Route path="/review" element={<ReportForm key="audit" kind="audit" />} />

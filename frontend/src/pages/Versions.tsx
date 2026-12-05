@@ -1,3 +1,4 @@
+import { EvidenceLocation } from '../components/EvidenceLocation'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { errorMessage } from '../api/documents'
@@ -116,7 +117,7 @@ export function Versions({ document, onUpdated }: { document: Material; onUpdate
 function EvidenceLine({ item }: { item: Evidence }) {
   return <div>
     <pre>{item.content}</pre>
-    <small>版本 {item.document_version} · <code>{JSON.stringify(item.locator)}</code></small>
+    <small>版本 {item.document_version}</small><EvidenceLocation locator={item.locator} />
   </div>
 }
 
