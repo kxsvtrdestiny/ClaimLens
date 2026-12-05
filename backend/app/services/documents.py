@@ -83,15 +83,16 @@ def get_evidence(session, document_id):
         .where(Evidence.document_id == document_id)
         .order_by(DocumentVersion.version_number, Evidence.position)
     )
-    return [
-        EvidenceResponse(
-            evidence_id=evidence.id,
-            document_id=evidence.document_id,
-            document_version=version,
-            evidence_type=evidence.evidence_type,
-            content=evidence.content,
-            locator=evidence.locator_json,
-            content_hash=evidence.content_hash,
-        )
-        for evidence, version in rows
-    ]
+    return [evidence_response(evidence, version) for evidence, version in rows]
+
+
+def evidence_response(evidence, version):
+    return EvidenceResponse(
+        evidence_id=evidence.id,
+        document_id=evidence.document_id,
+        document_version=version,
+        evidence_type=evidence.evidence_type,
+        content=evidence.content,
+        locator=evidence.locator_json,
+        content_hash=evidence.content_hash,
+    )

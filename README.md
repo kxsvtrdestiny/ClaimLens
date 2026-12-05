@@ -1,6 +1,6 @@
 # ClaimLens
 
-ClaimLens 是本地材料与证据工作台。第一阶段提供 PDF、DOCX、CSV、TXT 导入、原件保存、SHA-256 去重和证据定位查询。
+ClaimLens 是本地材料与证据工作台，支持 PDF、DOCX、CSV、TXT 导入、原件保存、SHA-256 去重、证据定位和主张提取。
 
 ## Windows 安装与启动
 
@@ -23,7 +23,7 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-已有 `.env` 时跳过复制步骤，以保留原有配置。默认将数据写入 `backend/storage`，单文件上限为 20 MiB。相对数据路径以 `backend/` 为基准，首次启动会创建 SQLite 数据库和原件目录。此阶段无需 API Key。
+已有 `.env` 时跳过复制步骤，以保留原有配置。默认将数据写入 `backend/storage`，单文件上限为 20 MiB。相对数据路径以 `backend/` 为基准，首次启动会创建 SQLite 数据库和原件目录。材料导入无需 API Key。
 
 在第二个 PowerShell 窗口从仓库根目录执行以下命令。
 
@@ -34,6 +34,21 @@ npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
 
 打开浏览器访问 `http://127.0.0.1:5173`。选取材料上传，点击材料名称即可查看证据和来源位置。FastAPI 文档位于 `http://127.0.0.1:8000/docs`。
+
+## 第二阶段本地验收
+
+在 `backend/.env` 填写 `DEEPSEEK_API_KEY`。默认使用 `https://api.deepseek.com` 与
+`deepseek-chat`，可通过 `DEEPSEEK_BASE_URL` 和 `DEEPSEEK_MODEL` 调整。
+修改后重启后端。已有第一阶段的数据库会在启动时添加所需表。
+
+1. 导入 UTF-8 的 TXT 材料，正文写「本月处理了 42 份申请。」
+2. 打开「主张提取」，选择该材料，输入「本月处理了 42 份申请。」并提交。
+3. 检查结果是否保留原文摘录、数值 `42`、单位 `份` 和条件「本月」。展开检索候选，确认指向 TXT 第 1 行。
+4. 取消材料选择并重新提交，确认材料库中的文件没有出现在候选中。来源分类应和「待核验」状态分别显示。
+
+提交会将输入文本及所选材料中命中的证据节选发送到配置的模型服务。
+完整来源关系可通过 [API](docs/api.md) 查询。自动化测试使用测试替身和模拟 HTTP 响应，
+运行测试无需密钥。
 
 ## 测试与构建
 

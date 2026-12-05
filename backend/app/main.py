@@ -3,17 +3,19 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from pydantic import BaseModel
 
+from app.api.routes.claims import router as claims_router
 from app.api.routes.documents import router
 from app.api.upload_limit import UploadBodyLimit
-from app.core.config import settings
+from app.core.config import environment, settings
 from app.db.database import create_database
+from app.providers.deepseek import DeepSeekProvider
 
 
 class HealthResponse(BaseModel):
     status: str
 
 
-def create_app(data_dir=None, max_upload_bytes=None):
+def create_app(data_dir=None, max_upload_bytes=None, claim_provider=None):
     configured_dir, configured_limit = settings()
     upload_limit = configured_limit if max_upload_bytes is None else max_upload_bytes
 
@@ -23,14 +25,25 @@ def create_app(data_dir=None, max_upload_bytes=None):
         (directory / "originals").mkdir(parents=True, exist_ok=True)
         app.state.directory = directory
         app.state.upload_limit = upload_limit
+        values = environment()
+        app.state.claim_provider = (
+            claim_provider
+            if claim_provider is not None
+            else DeepSeekProvider(
+                (values.get("DEEPSEEK_API_KEY") or "").strip(),
+                values.get("DEEPSEEK_BASE_URL") or "https://api.deepseek.com",
+                values.get("DEEPSEEK_MODEL") or "deepseek-chat",
+            )
+        )
         app.state.engine = create_database(directory)
         try:
             yield
         finally:
             app.state.engine.dispose()
 
-    app = FastAPI(title="ClaimLens", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="ClaimLens", version="0.2.0", lifespan=lifespan)
     app.include_router(router)
+    app.include_router(claims_router)
     app.add_middleware(UploadBodyLimit, max_file_bytes=upload_limit)
 
     @app.get("/api/v1/health", response_model=HealthResponse)

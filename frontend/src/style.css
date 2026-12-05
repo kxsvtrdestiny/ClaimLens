@@ -32,3 +32,13 @@ button:disabled { opacity: .65; cursor: progress; }
 .fragment pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 details { margin-top: .65rem; color: #516764; font-size: .875rem; }
 summary { cursor: pointer; }
+
+.nav-link { margin-left: auto; color: #c4eadc; font-size: .9rem; }
+.claim-form { padding: 1.2rem; display: grid; gap: .8rem; margin-bottom: 1rem; }
+.claim-form textarea { width: 100%; border: 1px solid #b7c9c1; border-radius: 8px; padding: .7rem; }
+.claim-form legend { font-weight: 650; }
+.claim-form button { justify-self: start; }
+.claim-material { display: flex; align-items: center; gap: .65rem; margin-top: .35rem; overflow-wrap: anywhere; }
+.claim-result h2 { font-weight: 750; }
+.claim-result p { margin-top: .4rem; overflow-wrap: anywhere; }
+.claim-result li { border-top: 1px solid #e8eeeb; padding-top: .7rem; margin-top: .7rem; }
