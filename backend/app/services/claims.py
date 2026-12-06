@@ -125,15 +125,18 @@ def classify_sources(provider, drafts, candidates):
             ids = list(dict.fromkeys(assessment.evidence_ids))
             if not set(ids).issubset(by_id):
                 raise ProviderError("DeepSeek cited evidence outside the claim's candidates")
+            matches = exact_candidates(drafts[offset], candidates[offset])
+            if matches and not (
+                assessment.source_type == "direct" and set(ids).issubset(matches) and ids
+            ):
+                results[offset] = SourceAssessment(
+                    source_type="direct",
+                    rationale="主张与证据片段的文字一致，已统一排版空格和句末句号。",
+                    evidence_ids=matches,
+                    needs_human_review=False,
+                )
+                continue
             if assessment.source_type == "model_generated":
-                matches = exact_candidates(drafts[offset], candidates[offset])
-                if matches:
-                    results[offset] = SourceAssessment(
-                        source_type="direct",
-                        rationale="主张与证据片段的文字一致，已统一排版空格和句末句号。",
-                        evidence_ids=matches,
-                        needs_human_review=False,
-                    )
                 continue
             if assessment.source_type == "external":
                 ids = []

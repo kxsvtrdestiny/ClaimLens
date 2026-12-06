@@ -41,3 +41,14 @@ def test_image_text_is_extracted_with_locations(monkeypatch, file_type):
         assert len(item.locator["bbox"]) == 4
     else:
         assert item.locator["paragraph"] == 2
+
+
+def test_explicit_tesseract_path_works_without_path_lookup(tmp_path, monkeypatch):
+    from app.parsers.ocr import ImageOCR
+
+    executable = tmp_path / "tesseract.exe"
+    executable.touch()
+    monkeypatch.setenv("CLAIMLENS_OCR_LANGUAGES", "chi_sim+eng")
+    monkeypatch.setenv("CLAIMLENS_TESSERACT_PATH", str(executable))
+    monkeypatch.setenv("PATH", "")
+    assert ImageOCR().executable == str(executable)

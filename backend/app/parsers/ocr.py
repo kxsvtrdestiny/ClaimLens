@@ -1,6 +1,7 @@
 import re
 import shutil
 import subprocess
+from pathlib import Path
 
 from app.core.config import environment
 from app.parsers.common import ParseError
@@ -14,13 +15,24 @@ class ImageOCR:
         values = environment()
         language = values.get("CLAIMLENS_OCR_LANGUAGES") or ""
         self.language = language.strip()
-        self.executable = shutil.which("tesseract") if self.language else None
+        self.executable = None
         self.count = 0
-        if self.language and (
-            not re.fullmatch(r"[A-Za-z0-9_]+(?:\+[A-Za-z0-9_]+)*", self.language)
-            or not self.executable
-        ):
-            raise ParseError("OCR requires Tesseract on PATH and valid language packs")
+        if not self.language:
+            return
+        if not re.fullmatch(r"[A-Za-z0-9_]+(?:\+[A-Za-z0-9_]+)*", self.language):
+            raise ParseError("OCR languages must use a value such as chi_sim+eng")
+        configured = (values.get("CLAIMLENS_TESSERACT_PATH") or "").strip()
+        if configured:
+            path = Path(configured)
+            if not path.is_absolute() or not path.is_file():
+                raise ParseError("CLAIMLENS_TESSERACT_PATH must point to the Tesseract executable")
+            self.executable = str(path)
+        else:
+            self.executable = shutil.which("tesseract")
+        if not self.executable:
+            raise ParseError(
+                "Tesseract was not found. Set CLAIMLENS_TESSERACT_PATH or add it to PATH."
+            )
 
     def recognize(self, image):
         if not self.executable:

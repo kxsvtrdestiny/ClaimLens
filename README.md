@@ -2,9 +2,11 @@
 
 ClaimLens 是本地材料与证据工作台，支持 PDF、DOCX、CSV、TXT 导入、原件保存、SHA-256 去重、证据定位、主张提取、基于材料生成和外部文本审查。
 
+[第七阶段最终验收清单](docs/final-acceptance.md)
+
 ## Windows 安装与启动
 
-安装 Python 3.11 或更新版本、Node.js 22.12 或更新的 LTS 版本（含 npm）及 Git。打开 PowerShell，进入 ClaimLens 仓库根目录，确认工具可用。
+安装 Python 3.11 或更新版本、Node.js 22.12 或更新的 LTS 版本（含 npm）。通过 Git 克隆时还需要安装 Git。打开 PowerShell，进入 ClaimLens 仓库根目录，确认工具可用。
 
 ```powershell
 py --version
@@ -119,6 +121,20 @@ JSON 导出采用多行缩进，便于查看正文和核验历史。
 - OCR 支持 PDF 图片区域及 DOCX 正文和表格中的常见位图，引用会标注「图片文字 OCR」。请对照原图核实识别出的数字、单位和文字。图表趋势、图形关系和照片含义仍需人工解释。单文件 OCR 最多处理 80 张图，单次识别最多 20 秒。
 - 写作任务返回前需要生成正文、拆分主张、判断来源。开发者工具的网络响应头 `Server-Timing` 分别显示材料处理、正文生成、主张提取与来源判断、入库的耗时。语义核验在报告返回后执行。报告生成和核验涉及 DeepSeek 调用，选入的材料片段会按相应步骤发送给该服务。
 
+### Windows 上指定 Tesseract 路径
+
+如果 PowerShell 能运行 Tesseract，但应用提示找不到它，可以在 `backend/.env` 指定安装路径。
+以安装在 D 盘为例：
+
+```dotenv
+CLAIMLENS_OCR_LANGUAGES=chi_sim+eng
+CLAIMLENS_TESSERACT_PATH=D:/Tesseract-OCR/tesseract.exe
+```
+
+用 `& 'D:/Tesseract-OCR/tesseract.exe' --list-langs` 确认语言包中有 `chi_sim` 和 `eng`。
+保存配置、重启后端，再重新提交失败的上传。使用同一文件内容时，材料库的去重会复用原条目，
+请用新样例确认 OCR 配置生效。
+
 ## 测试与构建
 
 在后端和前端窗口分别从对应目录运行。
@@ -139,7 +155,7 @@ Linux/macOS 可将后端命令中的 `py -3` 换成 `python3`，将 Python 路�
 
 ## 第一阶段的文件行为
 
-- TXT 和 CSV 使用 UTF-8，可包含 BOM。CSV 使用逗号分隔并要求表头。文本 PDF 可提取证据，扫描件需要先转换成带文字层的 PDF。
+- TXT 和 CSV 使用 UTF-8，可包含 BOM。CSV 使用逗号分隔并要求表头。文本 PDF 可直接提取证据。扫描 PDF 和 Word 位图需要启用本地 OCR。
 - 同格式、同 SHA-256 的材料返回已有记录。同名但不同内容的上传会创建新的材料记录。每次新导入建立版本 1。
 - 测试材料由 Pytest 生成，测试使用临时 SQLite 和原件目录。
 
