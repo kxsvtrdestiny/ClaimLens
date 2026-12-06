@@ -33,8 +33,8 @@
 | --- | --- |
 | `POST /api/v1/generations` | JSON `instruction`（最多 4,000 字符）、`document_ids`（至少 1 个，最多 50 个）。返回 201、任务 ID 和报告。 |
 | `GET /api/v1/generations/{generation_id}` | 返回生成任务及已保存报告。 |
-| `POST /api/v1/audits` | JSON `text`（最多 12,000 字符）及可选 `document_ids`。返回 201、任务 ID 和报告。 |
-| `POST /api/v1/audits/import` | multipart `file`（TXT 或 DOCX，最多 2 MiB，提取后最多 12,000 字符）与可重复的 `document_ids`。返回 201、任务 ID 和报告。 |
+| `POST /api/v1/audits` | JSON `text`（最多 80,000 字符）及可选 `document_ids`。返回 201、任务 ID 和报告。 |
+| `POST /api/v1/audits/import` | multipart `file`（TXT、DOCX 或 PDF，默认最多 20 MiB，提取后最多 80,000 字符）与可重复的 `document_ids`。返回 201、任务 ID 和报告。 |
 | `GET /api/v1/audits/{audit_id}` | 返回外部审查任务及已保存报告。 |
 | `GET /api/v1/reports/{report_id}` | 按报告 ID 查询正文、主张、来源关系和材料版本。 |
 
@@ -76,3 +76,7 @@
 - 材料响应增加 `size_bytes` 和 `parse_status`。本地原件无法读取大小时返回 `null`。
 - `GET /api/v1/reports/{report_id}/export?format=json` 下载完整报告及逐主张核验历史。
 - `GET /api/v1/reports/{report_id}/export?format=csv` 下载带 UTF-8 BOM 的表格。每次核验一行，尚未核验的主张也有一行。列包括当前状态、历史结论、引用版本及位置、理由和确定性比对。公式样式的文本以文本形式输出。
+
+报告创建成功后，`GET /api/v1/reports/{report_id}/verification-progress` 返回各主张的核验状态和后台任务状态。
+对同一路径发起 POST，可将失败、旧报告未核验和待重新核验的主张加入队列。成功创建报告的
+`Server-Timing` 响应头提供材料、生成、主张处理和保存阶段用时。

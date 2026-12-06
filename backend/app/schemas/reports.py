@@ -3,9 +3,10 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, StringConstraints
 
 from app.schemas.claims import ClaimResponse, Identifier, RelationResponse
+from app.schemas.verification import Status
 
 ReportText = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=12000)
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80000)
 ]
 
 
@@ -60,3 +61,10 @@ class ReportResponse(BaseModel):
 class RunResponse(BaseModel):
     id: str
     report: ReportResponse
+
+
+class VerificationProgress(BaseModel):
+    id: str
+    status: Status
+    task: Literal["queued", "running", "failed", "complete"] | None
+    error: str | None

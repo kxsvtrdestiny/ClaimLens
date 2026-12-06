@@ -16,10 +16,11 @@ const suggestions: Partial<Record<VerificationStatus, string>> = {
   needs_reaudit: '先核对变更后的证据版本，再重新核验。',
 }
 
-export function ClaimVerification({ claimId, status, filenames, onVerified }: {
+export function ClaimVerification({ claimId, status, filenames, onVerified, automatic = false }: {
   claimId: string
   status: VerificationStatus
   filenames: Map<string, string>
+  automatic?: boolean
   onVerified?: (result: VerificationResult) => void
 }) {
   const [history, setHistory] = useState<VerificationResult[]>([])
@@ -41,7 +42,7 @@ export function ClaimVerification({ claimId, status, filenames, onVerified }: {
       controller.abort()
       currentRequest.current?.abort()
     }
-  }, [claimId])
+  }, [claimId, status])
 
   async function runVerification() {
     const controller = new AbortController()
@@ -68,9 +69,9 @@ export function ClaimVerification({ claimId, status, filenames, onVerified }: {
   return <section className="verification-panel" aria-label="证据核验">
     <div className="section-bar">
       <span className="status-pill" data-status={latest}>{verificationLabels[latest]}</span>
-      <button type="button" disabled={busy || loading} onClick={() => void runVerification()}>
+      {!automatic && <button type="button" disabled={busy || loading} onClick={() => void runVerification()}>
         {busy ? '正在核验…' : history.length ? '重新核验' : '核验此主张'}
-      </button>
+      </button>}
     </div>
     {busy && <p role="status">正在比对材料与主张。</p>}
     {error && <p className="error" role="alert">{error}</p>}

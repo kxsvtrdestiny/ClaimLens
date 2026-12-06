@@ -15,13 +15,16 @@ from app.core.config import environment, settings
 from app.core.web import mount_web
 from app.db.database import create_database
 from app.providers.deepseek import DeepSeekProvider
+from app.services.jobs import VerificationWorkers
 
 
 class HealthResponse(BaseModel):
     status: str
 
 
-def create_app(data_dir=None, max_upload_bytes=None, claim_provider=None):
+def create_app(
+    data_dir=None, max_upload_bytes=None, claim_provider=None, *, background_verification=None
+):
     configured_dir, configured_limit = settings()
     upload_limit = configured_limit if max_upload_bytes is None else max_upload_bytes
 
@@ -42,9 +45,19 @@ def create_app(data_dir=None, max_upload_bytes=None, claim_provider=None):
             )
         )
         app.state.engine = create_database(directory)
+        enabled = (
+            claim_provider is None if background_verification is None else background_verification
+        )
+        workers = (
+            VerificationWorkers(app.state.engine, app.state.claim_provider) if enabled else None
+        )
+        if workers:
+            workers.start()
         try:
             yield
         finally:
+            if workers:
+                workers.close()
             app.state.engine.dispose()
 
     app = FastAPI(title="ClaimLens", version="0.6.0", lifespan=lifespan)

@@ -1,5 +1,6 @@
 import json
 from collections import defaultdict
+from time import perf_counter
 from uuid import uuid4
 
 from sqlalchemy import select
@@ -26,6 +27,7 @@ from app.services.claims import (
     save_extraction,
 )
 from app.services.documents import evidence_response, lock_material_versions
+from app.services.jobs import enqueue
 from app.services.verification import automatic_support, save_automatic_support
 
 GENERATION_PROMPT_VERSION = "phase3-v1"
@@ -73,10 +75,10 @@ def material_snapshot(engine, document_ids):
         return [versions[id_] for id_ in document_ids], evidence
 
 
-def generation_excerpts(evidence, instruction):
-    ranked = EvidenceIndex(evidence).search(instruction, GENERATION_EXCERPT_COUNT)
+def generation_excerpts(index, instruction):
+    ranked = index.search(instruction, GENERATION_EXCERPT_COUNT)
     selected = {item.evidence_id: item for item in ranked}
-    for item in evidence:
+    for item in index.evidence:
         if len(selected) >= GENERATION_EXCERPT_COUNT:
             break
         selected.setdefault(item.evidence_id, item)
@@ -108,15 +110,19 @@ def build_report(session, run, extraction, claims):
     )
 
 
-def run_report(engine, provider, payload, input_filename=None):
+def run_report(engine, provider, payload, input_filename=None, *, timings=None):
+    if timings is None:
+        timings = {}
+    step = perf_counter()
     document_ids = list(dict.fromkeys(payload.document_ids))
     versions, evidence = material_snapshot(engine, document_ids)
     reference_index = EvidenceIndex(evidence)
     material_versions = [item.model_dump() for item in versions]
     run_id = uuid4().hex
+    timings["materials"] = perf_counter() - step
 
     if isinstance(payload, GenerateRequest):
-        evidence = generation_excerpts(evidence, payload.instruction)
+        evidence = generation_excerpts(reference_index, payload.instruction)
         excerpts = [
             GenerationEvidence(
                 evidence_id=item.evidence_id,
@@ -129,7 +135,9 @@ def run_report(engine, provider, payload, input_filename=None):
         context = json.dumps(
             {"writing_task": payload.instruction, "evidence": excerpts}, ensure_ascii=False
         )
+        step = perf_counter()
         text = provider.generate_structured(GENERATION_PROMPT, context, GeneratedText).text
+        timings["generation"] = perf_counter() - step
         run = Generation(
             id=run_id,
             instruction=payload.instruction,
@@ -144,9 +152,12 @@ def run_report(engine, provider, payload, input_filename=None):
             id=run_id, input_filename=input_filename, material_versions=material_versions
         )
 
+    step = perf_counter()
     claim_index = EvidenceIndex(evidence) if isinstance(run, Generation) else reference_index
     prepared = list(prepare_claims(provider, text, claim_index))
     automatic = [automatic_support(reference_index, draft.text) for draft, _, _ in prepared]
+    timings["claims"] = perf_counter() - step
+    step = perf_counter()
     with Session(engine) as session, session.begin():
         lock_material_versions(
             session, {item.document_id: item.document_version for item in versions}
@@ -155,10 +166,14 @@ def run_report(engine, provider, payload, input_filename=None):
         for claim, matches in zip(extraction.claims, automatic, strict=True):
             if matches:
                 save_automatic_support(session, session.get(Claim, claim.id), matches)
+            else:
+                enqueue(session, claim)
         run.report_id = extraction.report_id
         session.add(run)
         session.flush()
-        return RunResponse(id=run_id, report=read_report(session, extraction.report_id, run))
+        result = RunResponse(id=run_id, report=read_report(session, extraction.report_id, run))
+    timings["save"] = perf_counter() - step
+    return result
 
 
 def read_report(session, report_id, run=None):

@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.db.models.audits import Audit
 from app.db.models.claims import Claim, ClaimExtraction
 from app.db.models.documents import DocumentVersion, Evidence, now
+from app.db.models.jobs import VerificationJob
 from app.db.models.lineage import ClaimImpact
 from app.db.models.reports import AuditRun, Generation
 from app.engines.retrieval import EvidenceIndex
@@ -125,7 +126,7 @@ def evaluate(provider, text, candidates):
     return status, reason, citations, rules, semantic
 
 
-def verify_claim(engine, provider, claim_id):
+def verify_claim(engine, provider, claim_id, *, job_token=None):
     inputs = verification_input(engine, claim_id)
     if inputs is None:
         return None
@@ -139,6 +140,14 @@ def verify_claim(engine, provider, claim_id):
             return None
         if claim.updated_at != input_revision:
             raise VerificationConflict("Claim changed during verification. Run it again.")
+        if job_token is not None:
+            job = session.get(VerificationJob, claim_id)
+            if job is None or job.token != job_token:
+                raise VerificationConflict("Verification lease changed")
+            job.state = "complete"
+            job.token = None
+            job.lease_until = None
+            job.error = None
         audit = save_verification(
             session,
             claim,
@@ -163,7 +172,8 @@ def automatic_support(index, text):
         not literal
         or not matches
         or any(
-            len(item.content) > 1500
+            item.locator.get("ocr")
+            or len(item.content) > 1500
             or normalize_literal(item.content).removesuffix("。").removesuffix(".") != literal
             for item in matches
         )

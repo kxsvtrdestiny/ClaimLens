@@ -31,6 +31,7 @@ def test_generation_records_input_evidence_and_reopens_pinned_report(tmp_path):
             json={"instruction": "总结本月申请", "document_ids": [doc, doc]},
         )
         assert response.status_code == 201, response.text
+        assert "generation;dur=" in response.headers["server-timing"]
         run = response.json()
         report = run["report"]
         assert report["kind"] == "generation"
@@ -119,7 +120,8 @@ def test_import_audit_uses_text_without_adding_material(tmp_path, kind):
 @pytest.mark.parametrize(
     ("name", "data", "status"),
     [
-        ("wrong.pdf", b"pdf", 415),
+        ("wrong.png", b"png", 415),
+        ("broken.pdf", b"pdf", 422),
         ("broken.docx", b"bad", 422),
         ("empty.txt", b"", 422),
         ("large.txt", b"x" * (2 * 1024 * 1024 + 1), 413),
@@ -127,7 +129,9 @@ def test_import_audit_uses_text_without_adding_material(tmp_path, kind):
 )
 def test_rejected_audit_file_does_not_call_model(tmp_path, name, data, status):
     provider = ReportProvider()
-    with TestClient(create_app(tmp_path, claim_provider=provider)) as client:
+    with TestClient(
+        create_app(tmp_path, max_upload_bytes=2 * 1024 * 1024, claim_provider=provider)
+    ) as client:
         response = client.post("/api/v1/audits/import", files={"file": (name, data)})
         assert response.status_code == status
         assert not provider.calls

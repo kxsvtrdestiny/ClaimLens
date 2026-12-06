@@ -39,3 +39,22 @@ export async function loadVerification(claimId: string, signal: AbortSignal) {
 export async function verify(claimId: string, signal: AbortSignal) {
   return (await axios.post<VerificationResult>(url(claimId), undefined, { signal })).data
 }
+
+export interface ReportProgress {
+  id: string
+  status: VerificationStatus
+  task: 'queued' | 'running' | 'failed' | 'complete' | null
+  error: string | null
+}
+
+function progressUrl(reportId: string) {
+  return '/api/v1/reports/' + encodeURIComponent(reportId) + '/verification-progress'
+}
+
+export async function reportProgress(reportId: string, signal: AbortSignal) {
+  return (await axios.get<ReportProgress[]>(progressUrl(reportId), { signal })).data
+}
+
+export async function retryReport(reportId: string) {
+  return (await axios.post<ReportProgress[]>(progressUrl(reportId))).data
+}

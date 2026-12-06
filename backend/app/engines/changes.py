@@ -4,7 +4,7 @@ from collections import defaultdict
 def location(item):
     locator = item.locator_json
     if "bbox" in locator:
-        return ("pdf", locator["page"], locator["paragraph"])
+        return ("pdf", locator["page"], locator["paragraph"], locator.get("image"))
     if "line" in locator:
         return ("txt", locator["line"])
     if "column_index" in locator:

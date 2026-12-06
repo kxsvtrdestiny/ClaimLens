@@ -1,5 +1,6 @@
 import json
 import re
+from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
 from sqlalchemy import select
@@ -158,7 +159,35 @@ def extract_claims(engine, provider, request):
         return save_extraction(session, provider.model, request.text, document_ids, prepared)
 
 
+SECTION_LENGTH = 5000
+
+
+def text_sections(text):
+    start = 0
+    while len(text) - start > SECTION_LENGTH:
+        end = start + SECTION_LENGTH
+        minimum = start + SECTION_LENGTH // 2
+        boundary = max(
+            text.rfind(marker, minimum, end) for marker in ("\n", "。", "！", "？", ". ")
+        )
+        if boundary >= minimum:
+            end = boundary + 1
+        yield text[start:end]
+        start = end
+    if start < len(text):
+        yield text[start:]
+
+
 def prepare_claims(provider, text, index):
+    sections = list(text_sections(text))
+    if len(sections) == 1:
+        return prepare_section(provider, sections[0], index)
+    with ThreadPoolExecutor(max_workers=3) as executor:
+        results = executor.map(lambda section: prepare_section(provider, section, index), sections)
+        return [claim for section in results for claim in section]
+
+
+def prepare_section(provider, text, index):
     drafts = provider.generate_structured(
         EXTRACTION_PROMPT, json.dumps({"input_text": text}, ensure_ascii=False), DraftClaims
     ).claims
@@ -166,7 +195,7 @@ def prepare_claims(provider, text, index):
         raise ProviderError("DeepSeek returned a source quote absent from the input")
     candidates = [index.search(draft.text) for draft in drafts]
     assessments = classify_sources(provider, drafts, candidates)
-    return zip(drafts, assessments, candidates, strict=True)
+    return list(zip(drafts, assessments, candidates, strict=True))
 
 
 def save_extraction(session, model, text, document_ids, prepared):
