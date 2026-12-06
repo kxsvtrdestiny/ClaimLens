@@ -13,7 +13,7 @@ import { sourceLabels } from './Claims'
 
 export function ReportForm({ kind }: { kind: ReportKind }) {
   const generation = kind === 'generation'
-  const title = generation ? 'AI 写作' : '外部文本审查'
+  const title = generation ? '基于材料生成' : '外部文本审查'
   const [text, setText] = useState('')
   const picker = useRef<HTMLInputElement>(null)
   const [file, setFile] = useState<File | null>(null)
@@ -150,7 +150,7 @@ function LoadedReport({ id }: { id: string }) {
   const exportUrl = '/api/v1/reports/' + encodeURIComponent(id) + '/export'
   const filenames = new Map(report.material_versions.map(item => [item.document_id, item.filename]))
   return <>
-    <Link className="back" to={generation ? '/write' : '/review'}>← {generation ? 'AI 写作' : '外部文本审查'}</Link>
+    <Link className="back" to={generation ? '/write' : '/review'}>← {generation ? '基于材料生成' : '外部文本审查'}</Link>
     <div className="heading">
       <div><h1>{generation ? '写作报告' : '审查报告'}</h1>
         <p>{report.model} · {report.claims.length} 条主张</p>

@@ -62,6 +62,9 @@ def test_export_uses_current_status_and_preserves_old_evidence(tmp_path):
             == f'attachment; filename="claimlens-{report_id}.json"'
         )
         assert response.headers["cache-control"] == "no-store"
+        assert '\n  "report": {' in response.text
+        assert '\n  "verification_history": {' in response.text
+        assert TEXT in response.text
         saved = response.json()
         assert saved["report"]["claims"][0]["verification_status"] == "needs_reaudit"
         (record,) = saved["verification_history"][claim]

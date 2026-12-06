@@ -15,7 +15,7 @@ export default function App() {
         <NavLink to="/" end>总览</NavLink>
         <NavLink to="/documents">材料库</NavLink>
         <NavLink to="/claims">主张提取</NavLink>
-        <NavLink to="/write">AI 写作</NavLink>
+        <NavLink to="/write">基于材料生成</NavLink>
         <NavLink to="/review">外部审查</NavLink>
       </div>
     </nav></header>

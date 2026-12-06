@@ -1,8 +1,8 @@
+import json
 from pathlib import PurePosixPath
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Form, HTTPException, Request, Response, UploadFile
-from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -123,7 +123,9 @@ def export_report(report_id: str, request: Request, format: Literal["json", "csv
     }
     if format == "csv":
         return Response(report_csv(report, histories), media_type="text/csv", headers=headers)
-    return JSONResponse(
-        {"report": report.model_dump(mode="json"), "verification_history": histories},
+    payload = {"report": report.model_dump(mode="json"), "verification_history": histories}
+    return Response(
+        json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
+        media_type="application/json",
         headers=headers,
     )

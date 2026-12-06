@@ -44,7 +44,7 @@ export function Dashboard() {
           <div className="table-head"><h2>最近报告</h2></div>
           {summary.recent_reports.length === 0 && <p className="empty">暂无已保存的写作或审查报告。</p>}
           {summary.recent_reports.map(item => <Link to={`/reports/${item.id}`} className="recent-report" key={item.id}>
-            <span className="report-kind" data-kind={item.kind}>{item.kind === 'audit' ? '外部审查' : 'AI 写作'}</span>
+            <span className="report-kind" data-kind={item.kind}>{item.kind === 'audit' ? '外部审查' : '基于材料生成'}</span>
             <span className="recent-title"><strong>{item.title}</strong><small>{dateFormat.format(new Date(item.created_at))}</small></span>
             <span className="recent-count">{item.claim_count} 条主张
               {item.contradicted_count > 0 && <span> · {item.contradicted_count} 条矛盾</span>}
@@ -56,7 +56,7 @@ export function Dashboard() {
         <aside className="panel workspace-actions">
           <h2>工作区</h2>
           <Link to="/documents"><strong>材料库</strong><span>导入文件或查看版本 <span aria-hidden="true">→</span></span></Link>
-          <Link to="/write"><strong>AI 写作</strong><span>基于所选材料生成报告 <span aria-hidden="true">→</span></span></Link>
+          <Link to="/write"><strong>基于材料生成</strong><span>基于所选材料生成报告 <span aria-hidden="true">→</span></span></Link>
           <Link to="/claims"><strong>主张提取</strong><span>拆分文本中的事实主张 <span aria-hidden="true">→</span></span></Link>
         </aside>
       </div>

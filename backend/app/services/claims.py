@@ -74,7 +74,8 @@ def load_evidence(engine, document_ids):
 def normalize_literal(text):
     # CJK layout often inserts spaces around numbers. Keep spaces between digits and words.
     text = " ".join(text.split())
-    return re.sub(r"(?<=[\u3400-\u9fff]) +| +(?=[\u3400-\u9fff])", "", text)
+    text = re.sub(r"(?<=[\u3400-\u9fff]) +| +(?=[\u3400-\u9fff])", "", text)
+    return re.sub(r"(?<=\d) +(?=°[CF]\b)", "", text.replace("℃", "°C").replace("℉", "°F"))
 
 
 def exact_candidates(draft, candidates):
